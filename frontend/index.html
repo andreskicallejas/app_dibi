@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BIDI</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/bidi.css" />
+  <link rel="stylesheet" href="css/settings.css" />
+</head>
+<body>
+  <div id="app">
+    <div id="bidi-container">
+      <div id="bidi-face" data-state="idle">
+        <div class="eye-group">
+          <div class="eyebrow"></div>
+          <div class="eye left-eye">
+            <div class="eyelid top"></div>
+            <div class="iris">
+              <div class="pupil">
+                <div class="shine"></div>
+              </div>
+            </div>
+            <div class="eyelid bottom"></div>
+          </div>
+          <div class="blush"></div>
+        </div>
+        <div class="eye-group">
+          <div class="eyebrow"></div>
+          <div class="eye right-eye">
+            <div class="eyelid top"></div>
+            <div class="iris">
+              <div class="pupil">
+                <div class="shine"></div>
+              </div>
+            </div>
+            <div class="eyelid bottom"></div>
+          </div>
+          <div class="blush"></div>
+        </div>
+      </div>
+      <div id="bidi-caption"></div>
+    </div>
+
+    <div id="controls">
+      <button id="btn-listen" aria-label="Hablar con BIDI">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+          <line x1="12" y1="19" x2="12" y2="23"/>
+          <line x1="8" y1="23" x2="16" y2="23"/>
+        </svg>
+      </button>
+    </div>
+
+    <div id="bidi-clock"></div>
+  </div>
+
+  <!-- socket.io-client (CDN, reemplazar por build local cuando el gateway esté corriendo) -->
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

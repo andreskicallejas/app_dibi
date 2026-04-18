@@ -1,0 +1,54 @@
+networks:
+  bidi-net:
+    driver: bridge
+
+volumes:
+  memory-data:
+
+services:
+
+  gateway:
+    build: ./services/gateway
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      CONVERSATION_URL: http://conversation:3001
+      MEMORY_URL: http://memory:3002
+      BEHAVIOR_URL: http://behavior:3003
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:5500}
+    depends_on:
+      - conversation
+      - memory
+      - behavior
+    networks:
+      - bidi-net
+    restart: unless-stopped
+
+  conversation:
+    build: ./services/conversation
+    environment:
+      PORT: 3001
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+    networks:
+      - bidi-net
+    restart: unless-stopped
+
+  memory:
+    build: ./services/memory
+    environment:
+      PORT: 3002
+      DATA_DIR: /data
+    volumes:
+      - memory-data:/data
+    networks:
+      - bidi-net
+    restart: unless-stopped
+
+  behavior:
+    build: ./services/behavior
+    environment:
+      PORT: 3003
+    networks:
+      - bidi-net
+    restart: unless-stopped

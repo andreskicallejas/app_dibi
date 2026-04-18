@@ -1,0 +1,13 @@
+{
+  "name": "bidi",
+  "version": "1.0.0",
+  "description": "BIDI — Asistente inteligente con presencia expresiva",
+  "private": true,
+  "scripts": {
+    "dev": "docker compose up --build",
+    "start": "docker compose up",
+    "stop": "docker compose down",
+    "logs": "docker compose logs -f",
+    "install:all": "cd services/gateway && npm install && cd ../conversation && npm install && cd ../memory && npm install && cd ../behavior && npm install"
+  }
+}

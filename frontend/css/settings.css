@@ -1,0 +1,264 @@
+/* ===== USER BUTTON ===== */
+#user-btn {
+  position: fixed;
+  top: 1.2rem;
+  right: 1.2rem;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 2px solid rgba(255,255,255,0.15);
+  background: rgba(255,255,255,0.07);
+  color: rgba(255,255,255,0.8);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(8px);
+  transition: background 0.2s, border-color 0.2s;
+  z-index: 100;
+}
+#user-btn:hover {
+  background: rgba(255,255,255,0.14);
+  border-color: rgba(255,255,255,0.3);
+}
+#user-btn svg { width: 20px; height: 20px; }
+
+/* Badge verde cuando hay modelo configurado */
+#user-btn.configured::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #34d399;
+  border: 2px solid #0a0a0f;
+}
+
+/* ===== DROPDOWN MENU ===== */
+#user-menu {
+  position: fixed;
+  top: 4rem;
+  right: 1.2rem;
+  min-width: 200px;
+  background: rgba(18, 16, 42, 0.97);
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 12px;
+  padding: 6px;
+  z-index: 200;
+  display: none;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+  backdrop-filter: blur(12px);
+  animation: menu-in 0.15s ease-out;
+}
+#user-menu.open { display: block; }
+
+@keyframes menu-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  color: rgba(255,255,255,0.82);
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: background 0.15s;
+  user-select: none;
+}
+.menu-item:hover { background: rgba(255,255,255,0.08); }
+.menu-item svg { width: 16px; height: 16px; opacity: 0.7; flex-shrink: 0; }
+
+.menu-item .model-badge {
+  margin-left: auto;
+  font-size: 0.7rem;
+  padding: 2px 7px;
+  border-radius: 20px;
+  background: rgba(99,102,241,0.25);
+  color: #a5b4fc;
+  white-space: nowrap;
+}
+
+/* ===== MODAL ===== */
+#settings-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.65);
+  z-index: 300;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(4px);
+}
+#settings-overlay.open { display: flex; }
+
+#settings-modal {
+  background: #12102a;
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 20px;
+  padding: 2rem;
+  width: min(420px, 90vw);
+  box-shadow: 0 24px 60px rgba(0,0,0,0.6);
+  animation: modal-in 0.2s ease-out;
+}
+
+@keyframes modal-in {
+  from { opacity: 0; transform: scale(0.95) translateY(10px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.5rem;
+}
+.modal-header h2 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: #fff;
+}
+.modal-close {
+  background: none;
+  border: none;
+  color: rgba(255,255,255,0.4);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 6px;
+  display: flex;
+  transition: color 0.2s;
+}
+.modal-close:hover { color: rgba(255,255,255,0.8); }
+.modal-close svg { width: 18px; height: 18px; }
+
+/* Provider selector */
+.provider-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 1.25rem;
+}
+.provider-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 8px;
+  border-radius: 12px;
+  border: 2px solid rgba(255,255,255,0.08);
+  background: rgba(255,255,255,0.03);
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+  font-size: 0.72rem;
+  color: rgba(255,255,255,0.55);
+}
+.provider-card:hover {
+  border-color: rgba(255,255,255,0.2);
+  background: rgba(255,255,255,0.06);
+}
+.provider-card.selected {
+  border-color: #6366f1;
+  background: rgba(99,102,241,0.15);
+  color: #c7d2fe;
+}
+.provider-card .provider-icon {
+  font-size: 1.4rem;
+}
+
+/* Form fields */
+.field {
+  margin-bottom: 1rem;
+}
+.field label {
+  display: block;
+  font-size: 0.78rem;
+  color: rgba(255,255,255,0.5);
+  margin-bottom: 6px;
+  letter-spacing: 0.03em;
+}
+.field select,
+.field input[type="password"],
+.field input[type="text"] {
+  width: 100%;
+  padding: 10px 14px;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 10px;
+  color: #fff;
+  font-size: 0.88rem;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.field select:focus,
+.field input:focus {
+  border-color: rgba(99,102,241,0.6);
+}
+.field select option { background: #12102a; }
+
+.token-wrapper {
+  position: relative;
+}
+.token-wrapper input { padding-right: 42px; }
+.toggle-visibility {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: rgba(255,255,255,0.35);
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  transition: color 0.2s;
+}
+.toggle-visibility:hover { color: rgba(255,255,255,0.7); }
+.toggle-visibility svg { width: 16px; height: 16px; }
+
+/* Status */
+#validate-status {
+  font-size: 0.78rem;
+  min-height: 1.2rem;
+  margin-bottom: 0.75rem;
+  padding: 0 2px;
+}
+#validate-status.ok    { color: #34d399; }
+#validate-status.error { color: #f87171; }
+#validate-status.loading { color: rgba(255,255,255,0.4); }
+
+/* Buttons */
+.modal-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+.btn-secondary {
+  padding: 9px 18px;
+  border-radius: 10px;
+  border: 1px solid rgba(255,255,255,0.12);
+  background: transparent;
+  color: rgba(255,255,255,0.6);
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.btn-secondary:hover { background: rgba(255,255,255,0.06); }
+
+.btn-primary {
+  padding: 9px 18px;
+  border-radius: 10px;
+  border: none;
+  background: #6366f1;
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, opacity 0.2s;
+}
+.btn-primary:hover { background: #4f46e5; }
+.btn-primary:disabled { opacity: 0.45; cursor: default; }

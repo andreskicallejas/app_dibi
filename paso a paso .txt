@@ -1,0 +1,2 @@
+1 cd d:\Proyectos\app_dibi
+2 docker compose up --build

@@ -1,0 +1,264 @@
+/* ===== BIDI FACE ===== */
+#bidi-face {
+  display: flex;
+  gap: clamp(1.5rem, 6vw, 4rem);
+  align-items: flex-end;
+  justify-content: center;
+  position: relative;
+}
+
+/* ===== EYE GROUP (wrapper: eyebrow + eye + blush) ===== */
+.eye-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+}
+
+/* ===== EYEBROW ===== */
+.eyebrow {
+  width: clamp(28px, 6.5vw, 52px);
+  height: clamp(5px, 1.1vw, 9px);
+  background: #e8e0ff;
+  border-radius: 50%;
+  transform: rotate(-6deg);
+  transition: transform 0.3s ease;
+}
+.eye-group:last-child .eyebrow {
+  transform: rotate(6deg);
+}
+
+/* ===== BLUSH ===== */
+.blush {
+  width: clamp(36px, 8vw, 62px);
+  height: clamp(10px, 2vw, 16px);
+  background: rgba(255, 160, 180, 0.45);
+  border-radius: 50%;
+  margin-top: 2px;
+  transition: opacity 0.4s;
+  opacity: 0;
+}
+
+/* ===== EYE BASE ===== */
+.eye {
+  position: relative;
+  width: clamp(75px, 17vw, 125px);
+  height: clamp(80px, 18vw, 132px);
+  border-radius: 50%;
+  background: #12102a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 4px #e8e0ff,
+    0 0 0 7px rgba(232, 224, 255, 0.15),
+    0 8px 24px rgba(0,0,0,0.6);
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* ===== IRIS (contenedor invisible para tracking) ===== */
+.iris {
+  position: relative;
+  width: 92%;
+  height: 92%;
+  border-radius: 50%;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s ease-out;
+  will-change: transform;
+}
+
+/* ===== PUPIL (contenedor transparente) ===== */
+.pupil {
+  width: 70%;
+  height: 70%;
+  border-radius: 50%;
+  background: transparent;
+  position: relative;
+  transition: width 0.3s, height 0.3s;
+}
+
+/* ===== SHINE PRINCIPAL (grande, kawaii) ===== */
+.shine {
+  position: absolute;
+  top: 6%;
+  left: 6%;
+  width: 60%;
+  height: 60%;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+/* Shine secundario pequeño */
+.pupil::after {
+  content: '';
+  position: absolute;
+  bottom: 12%;
+  right: 10%;
+  width: 28%;
+  height: 28%;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.75);
+}
+
+/* ===== EYELIDS ===== */
+.eyelid {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 55%;
+  background: #0a0a0f;
+  z-index: 2;
+  transition: transform 0.12s ease-in;
+}
+
+.eyelid.top {
+  top: 0;
+  transform: translateY(-100%);
+  transform-origin: top center;
+  border-radius: 50% 50% 0 0;
+}
+
+.eyelid.bottom {
+  bottom: 0;
+  transform: translateY(100%);
+  transform-origin: bottom center;
+  border-radius: 0 0 50% 50%;
+}
+
+/* ===== BLINK ANIMATION ===== */
+@keyframes blink {
+  0%, 88%, 100% { transform: translateY(-100%); }
+  93%            { transform: translateY(0%); }
+}
+@keyframes blink-bottom {
+  0%, 88%, 100% { transform: translateY(100%); }
+  93%            { transform: translateY(0%); }
+}
+
+/* ===== STATE: IDLE ===== */
+#bidi-face[data-state="idle"] .eyelid.top {
+  animation: blink 4s ease-in-out infinite;
+}
+#bidi-face[data-state="idle"] .eyelid.bottom {
+  animation: blink-bottom 4s ease-in-out infinite;
+}
+#bidi-face[data-state="idle"] .blush {
+  opacity: 1;
+}
+
+/* ===== STATE: LISTENING ===== */
+#bidi-face[data-state="listening"] .eye {
+  background: #252070;
+  box-shadow:
+    0 6px 18px rgba(30, 27, 69, 0.5),
+    0 0 0 3px rgba(130,120,255,0.5),
+    0 0 40px rgba(99,102,241,0.3);
+  transform: scale(1.06);
+}
+#bidi-face[data-state="listening"] .pupil {
+  width: 80%;
+  height: 80%;
+}
+#bidi-face[data-state="listening"] .blush {
+  opacity: 1;
+}
+#bidi-face[data-state="listening"] .eyebrow {
+  transform: translateY(-3px) rotate(-6deg);
+}
+#bidi-face[data-state="listening"]:has(.right-eye) .eyebrow {
+  transform: translateY(-3px) rotate(6deg);
+}
+
+/* ===== STATE: THINKING ===== */
+@keyframes think-shift {
+  0%, 100% { transform: translate(0, 0); }
+  33%       { transform: translate(5px, -4px); }
+  66%       { transform: translate(-4px, 2px); }
+}
+#bidi-face[data-state="thinking"] .iris {
+  animation: think-shift 1.8s ease-in-out infinite;
+}
+#bidi-face[data-state="thinking"] .eye {
+  box-shadow:
+    0 6px 18px rgba(30, 27, 69, 0.5),
+    0 0 0 2px rgba(251,191,36,0.2);
+}
+
+/* ===== STATE: TALKING ===== */
+@keyframes talk-squish {
+  0%, 100% { transform: scaleY(1); }
+  50%       { transform: scaleY(0.92); }
+}
+#bidi-face[data-state="talking"] .eye {
+  animation: talk-squish 0.3s ease-in-out infinite;
+  background: #1a2e40;
+  box-shadow:
+    0 6px 18px rgba(10, 40, 40, 0.5),
+    0 0 0 2px rgba(52,211,153,0.3),
+    0 0 30px rgba(52,211,153,0.15);
+}
+#bidi-face[data-state="talking"] .blush {
+  opacity: 1;
+  background: rgba(255, 140, 160, 0.55);
+}
+
+/* ===== STATE: SLEEPING ===== */
+@keyframes sleep-close {
+  0%   { transform: translateY(-100%); }
+  100% { transform: translateY(-8%); }
+}
+@keyframes sleep-close-bottom {
+  0%   { transform: translateY(100%); }
+  100% { transform: translateY(8%); }
+}
+#bidi-face[data-state="sleeping"] .eyelid.top {
+  animation: sleep-close 0.8s ease-out forwards;
+}
+#bidi-face[data-state="sleeping"] .eyelid.bottom {
+  animation: sleep-close-bottom 0.8s ease-out forwards;
+}
+#bidi-face[data-state="sleeping"] .eye {
+  opacity: 0.5;
+  transition: opacity 0.8s;
+}
+
+/* ===== STATE: HAPPY ===== */
+@keyframes happy-bounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  40%       { transform: translateY(-10px) scale(1.05); }
+  60%       { transform: translateY(-5px) scale(1.02); }
+}
+#bidi-face[data-state="happy"] .eye {
+  animation: happy-bounce 0.55s ease-in-out 2;
+  background: #2a1e45;
+  box-shadow:
+    0 6px 18px rgba(30, 27, 69, 0.5),
+    0 0 0 3px rgba(251,191,36,0.4),
+    0 0 50px rgba(251,191,36,0.2);
+}
+/* Ojos felices: párpado inferior sube → forma de medialuna */
+#bidi-face[data-state="happy"] .eyelid.bottom {
+  transform: translateY(45%);
+}
+#bidi-face[data-state="happy"] .blush {
+  opacity: 1;
+  background: rgba(255, 130, 160, 0.6);
+}
+#bidi-face[data-state="happy"] .eyebrow {
+  transform: translateY(-4px) rotate(-10deg);
+}
+#bidi-face[data-state="happy"] .eye-group:last-child .eyebrow {
+  transform: translateY(-4px) rotate(10deg);
+}
+
+/* ===== PUPIL TRACKING (JS controlled via CSS var) ===== */
+.iris {
+  --px: 0px;
+  --py: 0px;
+  transform: translate(var(--px), var(--py));
+}
