@@ -56,6 +56,7 @@ io.on('connection', (socket) => {
       });
 
       const reply = data.reply || '';
+      const expression = data.expression || 'idle';
 
       // 4. Guardar hechos extraídos si el servicio los devuelve
       if (data.newFacts?.length) {
@@ -63,7 +64,7 @@ io.on('connection', (socket) => {
       }
 
       // 5. Emitir respuesta al cliente
-      socket.emit('bidi:reply', { text: reply });
+      socket.emit('bidi:reply', { text: reply, expression });
 
       // 6. Estado post-respuesta
       axios.post(`${BEHAVIOR_URL}/event`, { event: 'bidi_replied', sessionId }).catch(() => {});

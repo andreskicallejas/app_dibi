@@ -1,5 +1,8 @@
 /* ===== BIDI FACE ===== */
+/* --bidi-bg: color del fondo donde está montada la cara.
+   Sobreescribir en el contenedor si el fondo no es negro. */
 #bidi-face {
+  --bidi-bg: #0a0a0f;
   display: flex;
   gap: clamp(1.5rem, 6vw, 4rem);
   align-items: flex-end;
@@ -7,7 +10,7 @@
   position: relative;
 }
 
-/* ===== EYE GROUP (wrapper: eyebrow + eye + blush) ===== */
+/* ===== EYE GROUP ===== */
 .eye-group {
   display: flex;
   flex-direction: column;
@@ -16,50 +19,99 @@
   position: relative;
 }
 
-/* ===== EYEBROW ===== */
+/* ===================================================================
+   CEJA — forma controlada por data-forma (Ceja.js)
+   ================================================================ */
 .eyebrow {
-  width: clamp(28px, 6.5vw, 52px);
-  height: clamp(5px, 1.1vw, 9px);
-  background: #e8e0ff;
+  width: clamp(22px, 5vw, 40px);
+  height: clamp(9px, 2vw, 16px);
+  background: transparent;
+  border: clamp(4px, 0.85vw, 6px) solid transparent;
+  border-top-color: #241b4a;
   border-radius: 50%;
-  transform: rotate(-6deg);
-  transition: transform 0.3s ease;
-}
-.eye-group:last-child .eyebrow {
-  transform: rotate(6deg);
+  margin-bottom: 2px;
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+              border-top-color 0.3s;
 }
 
-/* ===== BLUSH ===== */
+/* default (sin data-forma) */
+.eyebrow                                                { transform: rotate(-8deg); }
+.eye-group:last-child .eyebrow                          { transform: rotate(8deg); }
+
+/* relajada */
+.eyebrow[data-forma="relajada"]                         { transform: rotate(-8deg); }
+.eye-group:last-child .eyebrow[data-forma="relajada"]   { transform: rotate(8deg); }
+
+/* elevada */
+.eyebrow[data-forma="elevada"]                          { transform: rotate(-8deg) translateY(-6px); }
+.eye-group:last-child .eyebrow[data-forma="elevada"]    { transform: rotate(8deg) translateY(-6px); }
+
+/* arqueada — más curva y alta (alegría intensa) */
+.eyebrow[data-forma="arqueada"]                         { transform: rotate(-14deg) translateY(-8px) scaleX(1.1); }
+.eye-group:last-child .eyebrow[data-forma="arqueada"]   { transform: rotate(14deg) translateY(-8px) scaleX(1.1); }
+
+/* fruncida — concentración, duda */
+.eyebrow[data-forma="fruncida"]                         { transform: rotate(-20deg) translateY(3px); border-top-color: #1a1240; }
+.eye-group:last-child .eyebrow[data-forma="fruncida"]   { transform: rotate(20deg) translateY(3px); border-top-color: #1a1240; }
+
+/* enojada — rotación exagerada */
+.eyebrow[data-forma="enojada"]                          { transform: rotate(-26deg) translateY(5px); border-top-color: #120e30; }
+.eye-group:last-child .eyebrow[data-forma="enojada"]    { transform: rotate(26deg) translateY(5px); border-top-color: #120e30; }
+
+/* inclinadaAfuera — ternura, pena */
+.eyebrow[data-forma="inclinadaAfuera"]                      { transform: rotate(10deg) translateY(2px); }
+.eye-group:last-child .eyebrow[data-forma="inclinadaAfuera"]{ transform: rotate(-10deg) translateY(2px); }
+
+/* triste */
+.eyebrow[data-forma="triste"]                           { transform: rotate(15deg) translateY(3px); }
+.eye-group:last-child .eyebrow[data-forma="triste"]     { transform: rotate(-15deg) translateY(3px); }
+
+/* sorprendida — muy levantada */
+.eyebrow[data-forma="sorprendida"]                          { transform: rotate(-4deg) translateY(-10px); }
+.eye-group:last-child .eyebrow[data-forma="sorprendida"]    { transform: rotate(4deg) translateY(-10px); }
+
+/* ===================================================================
+   BLUSH
+   ================================================================ */
 .blush {
-  width: clamp(36px, 8vw, 62px);
-  height: clamp(10px, 2vw, 16px);
-  background: rgba(255, 160, 180, 0.45);
+  width: clamp(38px, 8.5vw, 66px);
+  height: clamp(11px, 2.2vw, 18px);
+  background: rgba(255, 145, 165, 0.5);
   border-radius: 50%;
   margin-top: 2px;
-  transition: opacity 0.4s;
+  transition: opacity 0.4s, background 0.4s;
   opacity: 0;
 }
+.eye-group:first-child .blush { transform: translateX(-14%); }
+.eye-group:last-child  .blush { transform: translateX(14%); }
 
-/* ===== EYE BASE ===== */
+/* ===================================================================
+   EYE BASE
+   ================================================================ */
 .eye {
   position: relative;
   width: clamp(75px, 17vw, 125px);
   height: clamp(80px, 18vw, 132px);
   border-radius: 50%;
-  background: #12102a;
+  background: #2a1e4a;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  box-shadow:
-    0 0 0 4px #e8e0ff,
-    0 0 0 7px rgba(232, 224, 255, 0.15),
-    0 8px 24px rgba(0,0,0,0.6);
-  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition:
+    transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
+    background 0.4s,
+    opacity 0.6s;
 }
 
-/* ===== IRIS (contenedor invisible para tracking) ===== */
+.eye::after { display: none; }
+
+/* ===================================================================
+   IRIS — tracking via CSS custom props (JS sets --px / --py)
+   ================================================================ */
 .iris {
+  --px: 0px;
+  --py: 0px;
   position: relative;
   width: 92%;
   height: 92%;
@@ -68,11 +120,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  transform: translate(var(--px), var(--py));
   transition: transform 0.15s ease-out;
   will-change: transform;
 }
 
-/* ===== PUPIL (contenedor transparente) ===== */
+/* ===== PUPIL ===== */
 .pupil {
   width: 70%;
   height: 70%;
@@ -82,7 +135,7 @@
   transition: width 0.3s, height 0.3s;
 }
 
-/* ===== SHINE PRINCIPAL (grande, kawaii) ===== */
+/* ===== SHINE principal ===== */
 .shine {
   position: absolute;
   top: 6%;
@@ -91,9 +144,10 @@
   height: 60%;
   border-radius: 50%;
   background: #ffffff;
+  transition: opacity 0.3s, width 0.3s, height 0.3s;
 }
 
-/* Shine secundario pequeño */
+/* shine secundario */
 .pupil::after {
   content: '';
   position: absolute;
@@ -105,24 +159,24 @@
   background: rgba(255,255,255,0.75);
 }
 
-/* ===== EYELIDS ===== */
+/* ===================================================================
+   EYELIDS — posición controlada por data-forma (Ojo.js)
+   ================================================================ */
 .eyelid {
   position: absolute;
   left: 0;
   width: 100%;
   height: 55%;
-  background: #0a0a0f;
+  background: var(--bidi-bg, #0a0a0f);
   z-index: 2;
-  transition: transform 0.12s ease-in;
+  transition: transform 0.13s ease-in;
 }
-
 .eyelid.top {
   top: 0;
   transform: translateY(-100%);
   transform-origin: top center;
   border-radius: 50% 50% 0 0;
 }
-
 .eyelid.bottom {
   bottom: 0;
   transform: translateY(100%);
@@ -130,7 +184,95 @@
   border-radius: 0 0 50% 50%;
 }
 
-/* ===== BLINK ANIMATION ===== */
+/* ── Formas de ojo ────────────────────────────────────────────── */
+
+/* abierto — párpados ocultos, anillo completo visible */
+.eye[data-forma="abierto"] .eyelid.top    { transform: translateY(-100%); }
+.eye[data-forma="abierto"] .eyelid.bottom { transform: translateY(100%); }
+
+/* cerrado */
+.eye[data-forma="cerrado"] .eyelid.top    { transform: translateY(0%); }
+.eye[data-forma="cerrado"] .eyelid.bottom { transform: translateY(0%); }
+.eye[data-forma="cerrado"]                { background: var(--bidi-bg, #0a0a0f) !important; transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1), opacity 0.6s; }
+
+/* guiñando — snap instantáneo */
+.eye[data-forma="guiñando"] .eyelid.top    { transform: translateY(0%); transition: none; }
+.eye[data-forma="guiñando"] .eyelid.bottom { transform: translateY(0%); transition: none; }
+.eye[data-forma="guiñando"]                { background: var(--bidi-bg, #0a0a0f) !important; transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1), opacity 0.6s; }
+
+/* semicerrado — párpado superior baja, cubre la mitad superior del anillo */
+.eye[data-forma="semicerrado"] .eyelid.top    { transform: translateY(-28%); }
+.eye[data-forma="semicerrado"] .eyelid.bottom { transform: translateY(100%); }
+
+/* felizCurvado — párpado inferior sube, cubre la mitad inferior del anillo */
+.eye[data-forma="felizCurvado"] .eyelid.top    { transform: translateY(-100%); }
+.eye[data-forma="felizCurvado"] .eyelid.bottom { transform: translateY(45%); }
+.eye[data-forma="felizCurvado"] .shine         { opacity: 0.45; }
+
+/* tristeCurvado — párpado superior baja parcialmente */
+.eye[data-forma="tristeCurvado"] .eyelid.top    { transform: translateY(-52%); }
+.eye[data-forma="tristeCurvado"] .eyelid.bottom { transform: translateY(100%); }
+
+/* brillante — muy abierto, pupila y shine grandes */
+.eye[data-forma="brillante"] {
+  transform: scale(1.07);
+}
+.eye[data-forma="brillante"] .eyelid.top    { transform: translateY(-100%); }
+.eye[data-forma="brillante"] .eyelid.bottom { transform: translateY(100%); }
+.eye[data-forma="brillante"] .pupil         { width: 82%; height: 82%; }
+.eye[data-forma="brillante"] .shine         { width: 66%; height: 66%; }
+
+/* lagrima — igual que tristeCurvado */
+.eye[data-forma="lagrima"] .eyelid.top    { transform: translateY(-52%); }
+.eye[data-forma="lagrima"] .eyelid.bottom { transform: translateY(100%); }
+
+/* dormido — párpado superior cubre ~85% del ojo, transición lenta */
+.eye[data-forma="dormido"] {
+  opacity: 0.5;
+}
+.eye[data-forma="dormido"] .eyelid.top    { transform: translateY(-18%); transition: transform 0.85s ease-out; }
+.eye[data-forma="dormido"] .eyelid.bottom { transform: translateY(60%); transition: transform 0.85s ease-out; }
+.eye[data-forma="dormido"] .shine         { opacity: 0; }
+
+/* dormidoProfundo — ojos totalmente cerrados, transición muy lenta */
+.eye[data-forma="dormidoProfundo"] .eyelid.top    { transform: translateY(0%); transition: transform 1.2s ease-out; }
+.eye[data-forma="dormidoProfundo"] .eyelid.bottom { transform: translateY(0%); transition: transform 1.2s ease-out; }
+.eye[data-forma="dormidoProfundo"]                { background: var(--bidi-bg, #0a0a0f) !important; opacity: 0.8; transition: background 0.3s, opacity 1.2s; }
+.eye[data-forma="dormidoProfundo"] .shine         { opacity: 0; }
+
+/* apretado — ambos párpados se cruzan cubriendo todo el anillo */
+.eye[data-forma="apretado"] .eyelid.top    { transform: translateY(5%); }
+.eye[data-forma="apretado"] .eyelid.bottom { transform: translateY(-5%); }
+.eye[data-forma="apretado"]                { background: var(--bidi-bg, #0a0a0f) !important; transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1), opacity 0.6s; }
+
+/* ── Bridge: línea continua entre ambos ojos cuando están cerrados ── */
+/* El bottom está calculado para coincidir con el punto de cierre:
+   blush(clamp 11-18px) + gap(6px) + margin(2px) + mitad ojo(clamp 40-66px) */
+/* Bridge: de borde izq del ojo izq al borde der del ojo der
+   ancho = 2 × ojo + gap entre grupos */
+#eye-bridge {
+  position: absolute;
+  width: calc(2 * clamp(75px, 17vw, 125px) + clamp(1.5rem, 6vw, 4rem));
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: clamp(54px, 11vw, 85px);
+  height: clamp(12px, 2.2vw, 18px);
+  background: var(--bidi-bg, #0a0a0f);
+  border-top: clamp(3px, 0.5vw, 5px) solid #3d3070;
+  border-bottom: clamp(3px, 0.5vw, 5px) solid #3d3070;
+  border-radius: clamp(4px, 0.8vw, 7px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+  z-index: 10;
+}
+#bidi-face.eyes-closed #eye-bridge {
+  opacity: 1;
+}
+
+/* ===================================================================
+   BLINK — animación en clase .blinking (Ojo activa/desactiva)
+   ================================================================ */
 @keyframes blink {
   0%, 88%, 100% { transform: translateY(-100%); }
   93%            { transform: translateY(0%); }
@@ -139,42 +281,173 @@
   0%, 88%, 100% { transform: translateY(100%); }
   93%            { transform: translateY(0%); }
 }
+.eye[data-forma="abierto"].blinking .eyelid.top    { animation: blink 4s ease-in-out infinite; }
+.eye[data-forma="abierto"].blinking .eyelid.bottom { animation: blink-bottom 4s ease-in-out infinite; }
 
-/* ===== STATE: IDLE ===== */
-#bidi-face[data-state="idle"] .eyelid.top {
-  animation: blink 4s ease-in-out infinite;
-}
-#bidi-face[data-state="idle"] .eyelid.bottom {
-  animation: blink-bottom 4s ease-in-out infinite;
-}
-#bidi-face[data-state="idle"] .blush {
-  opacity: 1;
-}
-
-/* ===== STATE: LISTENING ===== */
-#bidi-face[data-state="listening"] .eye {
-  background: #252070;
-  box-shadow:
-    0 6px 18px rgba(30, 27, 69, 0.5),
-    0 0 0 3px rgba(130,120,255,0.5),
-    0 0 40px rgba(99,102,241,0.3);
-  transform: scale(1.06);
-}
-#bidi-face[data-state="listening"] .pupil {
-  width: 80%;
-  height: 80%;
-}
-#bidi-face[data-state="listening"] .blush {
-  opacity: 1;
-}
-#bidi-face[data-state="listening"] .eyebrow {
-  transform: translateY(-3px) rotate(-6deg);
-}
-#bidi-face[data-state="listening"]:has(.right-eye) .eyebrow {
-  transform: translateY(-3px) rotate(6deg);
+/* ===================================================================
+   BOCA — forma controlada por data-forma (Boca.js)
+   ================================================================ */
+#bidi-mouth {
+  position: absolute;
+  bottom: clamp(3px, 0.8vw, 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: clamp(26px, 5.5vw, 44px);
+  height: clamp(12px, 2.5vw, 20px);
+  background: transparent;
+  border: clamp(2px, 0.45vw, 3px) solid transparent;
+  border-bottom-color: #241b4a;
+  border-radius: 50%;
+  pointer-events: none;
+  transition: all 0.25s ease;
 }
 
-/* ===== STATE: THINKING ===== */
+/* sonrisaSuave (default) */
+#bidi-mouth[data-forma="sonrisaSuave"] { border-bottom-color: #241b4a; }
+
+/* neutral — más pequeña y suave */
+#bidi-mouth[data-forma="neutral"] {
+  width: clamp(20px, 4.2vw, 34px);
+  height: clamp(8px, 1.6vw, 13px);
+  border-bottom-color: rgba(36, 27, 74, 0.4);
+}
+
+/* sonrisaGrande */
+#bidi-mouth[data-forma="sonrisaGrande"] {
+  width: clamp(38px, 8vw, 62px);
+  height: clamp(20px, 4.2vw, 33px);
+  border-bottom-color: #241b4a;
+}
+
+/* triste — arco invertido */
+#bidi-mouth[data-forma="triste"] {
+  border-bottom-color: transparent;
+  border-top-color: #241b4a;
+}
+
+/* puchero — triste con lados redondeados */
+#bidi-mouth[data-forma="puchero"] {
+  width: clamp(18px, 4vw, 32px);
+  height: clamp(14px, 3vw, 23px);
+  border-bottom-color: transparent;
+  border-top-color: #241b4a;
+  border-left-color: rgba(36,27,74,0.25);
+  border-right-color: rgba(36,27,74,0.25);
+}
+
+/* abierta */
+#bidi-mouth[data-forma="abierta"] {
+  width: clamp(24px, 5.2vw, 42px);
+  height: clamp(22px, 4.6vw, 37px);
+  background: #08060f;
+  border: clamp(2px, 0.4vw, 3px) solid #241b4a;
+  border-radius: 40%;
+}
+
+/* oRedonda — "O" de sorpresa */
+#bidi-mouth[data-forma="oRedonda"] {
+  width: clamp(14px, 3vw, 23px);
+  height: clamp(14px, 3vw, 23px);
+  border-radius: 50%;
+  background: #08060f;
+  border: clamp(2px, 0.4vw, 3px) solid #241b4a;
+}
+
+/* risa — amplia con oscuro */
+#bidi-mouth[data-forma="risa"] {
+  width: clamp(42px, 9vw, 72px);
+  height: clamp(24px, 5vw, 40px);
+  background: #08060f;
+  border: clamp(2px, 0.4vw, 3px) solid #241b4a;
+  border-top: none;
+  border-radius: 0 0 50% 50%;
+}
+
+/* dormida — pequeña oval entreabierta */
+#bidi-mouth[data-forma="dormida"] {
+  width: clamp(14px, 3vw, 24px);
+  height: clamp(8px, 1.7vw, 13px);
+  background: rgba(8,6,15,0.5);
+  border: clamp(1px, 0.25vw, 2px) solid rgba(36,27,74,0.35);
+  border-radius: 40%;
+}
+
+/* ===== Habla activa (class .hablando añadida por Boca.js) ===== */
+@keyframes mouth-talk {
+  0%, 100% {
+    height: clamp(12px, 2.5vw, 20px);
+    background: transparent;
+    border-bottom-color: #241b4a;
+    border-left-color: transparent;
+    border-right-color: transparent;
+    border-top-color: transparent;
+    border-radius: 50%;
+  }
+  50% {
+    height: clamp(20px, 4.2vw, 33px);
+    background: #08060f;
+    border-bottom-color: #241b4a;
+    border-left-color: #241b4a;
+    border-right-color: #241b4a;
+    border-top-color: transparent;
+    border-radius: 0 0 50% 50%;
+  }
+}
+#bidi-mouth.hablando { animation: mouth-talk 0.35s ease-in-out infinite; }
+
+/* ===================================================================
+   LÁGRIMA — creada dinámicamente por Ojo.lagrimear()
+   ================================================================ */
+.lagrima {
+  position: absolute;
+  bottom: -8%;
+  width: clamp(5px, 1.1vw, 9px);
+  height: clamp(9px, 2vw, 15px);
+  background: rgba(140, 180, 255, 0.85);
+  border-radius: 50% 50% 50% 50% / 30% 30% 70% 70%;
+  pointer-events: none;
+  animation: lagrima-cae 1.1s ease-in infinite;
+  z-index: 5;
+}
+@keyframes lagrima-cae {
+  0%   { transform: translateY(0);                          opacity: 1; }
+  80%  { transform: translateY(clamp(16px, 3.5vw, 28px));   opacity: 0.6; }
+  100% { transform: translateY(clamp(26px, 5.5vw, 44px));   opacity: 0; }
+}
+
+/* ===================================================================
+   CLASES DE ANIMACIÓN (aplicadas por JS, removidas en limpiar())
+   ================================================================ */
+@keyframes bounce-ojo {
+  0%, 100% { transform: translateY(0) scale(1); }
+  40%       { transform: translateY(-11px) scale(1.06); }
+  65%       { transform: translateY(-5px) scale(1.02); }
+}
+.eye.ojo-bounce { animation: bounce-ojo 0.55s ease-in-out 2; }
+
+@keyframes tremor {
+  0%, 100% { transform: translate(0, 0); }
+  20%       { transform: translate(-2px, 1px); }
+  40%       { transform: translate(2px, -1px); }
+  60%       { transform: translate(-1px, 2px); }
+  80%       { transform: translate(1px, -2px); }
+}
+.eye.ojo-tremor     { animation: tremor 0.15s ease-in-out infinite; }
+.ceja-tremor        { animation: tremor 0.12s ease-in-out infinite; }
+#bidi-mouth.boca-tremor { animation: tremor 0.18s ease-in-out infinite; }
+
+/* ===================================================================
+   ESTADOS GLOBALES — colores, brillos, blush (data-state en #bidi-face)
+   Los estados YA NO controlan eyelids; eso lo hace data-forma.
+   ================================================================ */
+
+/* ── idle ── */
+#bidi-face[data-state="idle"] .blush { opacity: 1; }
+
+/* ── listening ── */
+#bidi-face[data-state="listening"] .blush { opacity: 1; }
+
+/* ── thinking ── */
 @keyframes think-shift {
   0%, 100% { transform: translate(0, 0); }
   33%       { transform: translate(5px, -4px); }
@@ -183,82 +456,56 @@
 #bidi-face[data-state="thinking"] .iris {
   animation: think-shift 1.8s ease-in-out infinite;
 }
-#bidi-face[data-state="thinking"] .eye {
-  box-shadow:
-    0 6px 18px rgba(30, 27, 69, 0.5),
-    0 0 0 2px rgba(251,191,36,0.2);
-}
 
-/* ===== STATE: TALKING ===== */
+/* ── talking ── */
 @keyframes talk-squish {
   0%, 100% { transform: scaleY(1); }
-  50%       { transform: scaleY(0.92); }
+  50%       { transform: scaleY(0.93); }
 }
 #bidi-face[data-state="talking"] .eye {
   animation: talk-squish 0.3s ease-in-out infinite;
-  background: #1a2e40;
-  box-shadow:
-    0 6px 18px rgba(10, 40, 40, 0.5),
-    0 0 0 2px rgba(52,211,153,0.3),
-    0 0 30px rgba(52,211,153,0.15);
 }
-#bidi-face[data-state="talking"] .blush {
-  opacity: 1;
-  background: rgba(255, 140, 160, 0.55);
-}
+#bidi-face[data-state="talking"] .blush { opacity: 1; background: rgba(255,140,160,0.55); }
 
-/* ===== STATE: SLEEPING ===== */
-@keyframes sleep-close {
-  0%   { transform: translateY(-100%); }
-  100% { transform: translateY(-8%); }
-}
-@keyframes sleep-close-bottom {
-  0%   { transform: translateY(100%); }
-  100% { transform: translateY(8%); }
-}
-#bidi-face[data-state="sleeping"] .eyelid.top {
-  animation: sleep-close 0.8s ease-out forwards;
-}
-#bidi-face[data-state="sleeping"] .eyelid.bottom {
-  animation: sleep-close-bottom 0.8s ease-out forwards;
-}
-#bidi-face[data-state="sleeping"] .eye {
-  opacity: 0.5;
-  transition: opacity 0.8s;
-}
+/* ── happy ── */
+#bidi-face[data-state="happy"] .blush { opacity: 1; background: rgba(255,130,160,0.6); }
 
-/* ===== STATE: HAPPY ===== */
-@keyframes happy-bounce {
-  0%, 100% { transform: translateY(0) scale(1); }
-  40%       { transform: translateY(-10px) scale(1.05); }
-  60%       { transform: translateY(-5px) scale(1.02); }
-}
-#bidi-face[data-state="happy"] .eye {
-  animation: happy-bounce 0.55s ease-in-out 2;
-  background: #2a1e45;
-  box-shadow:
-    0 6px 18px rgba(30, 27, 69, 0.5),
-    0 0 0 3px rgba(251,191,36,0.4),
-    0 0 50px rgba(251,191,36,0.2);
-}
-/* Ojos felices: párpado inferior sube → forma de medialuna */
-#bidi-face[data-state="happy"] .eyelid.bottom {
-  transform: translateY(45%);
-}
-#bidi-face[data-state="happy"] .blush {
-  opacity: 1;
-  background: rgba(255, 130, 160, 0.6);
-}
-#bidi-face[data-state="happy"] .eyebrow {
-  transform: translateY(-4px) rotate(-10deg);
-}
-#bidi-face[data-state="happy"] .eye-group:last-child .eyebrow {
-  transform: translateY(-4px) rotate(10deg);
-}
+/* ── muyFeliz ── */
+#bidi-face[data-state="muyFeliz"] .blush { opacity: 1; background: rgba(255,110,150,0.7); }
 
-/* ===== PUPIL TRACKING (JS controlled via CSS var) ===== */
-.iris {
-  --px: 0px;
-  --py: 0px;
-  transform: translate(var(--px), var(--py));
-}
+/* ── tierno ── */
+#bidi-face[data-state="tierno"] .blush { opacity: 1; background: rgba(255,160,190,0.55); }
+
+/* ── llorando ── */
+#bidi-face[data-state="llorando"] .blush { opacity: 1; background: rgba(180,190,255,0.4); }
+
+/* ── enojado ── */
+
+/* ── sorprendido ── */
+
+/* ── avergonzado ── */
+#bidi-face[data-state="avergonzado"] .blush { opacity: 1; background: rgba(255,100,140,0.75); }
+
+/* ── coqueto ── */
+#bidi-face[data-state="coqueto"] .blush { opacity: 1; background: rgba(255,130,170,0.5); }
+
+/* ── guiño ── */
+#bidi-face[data-state="guiño"] .blush { opacity: 1; background: rgba(255,140,170,0.45); }
+
+/* ── riendo ── */
+#bidi-face[data-state="riendo"] .blush { opacity: 1; background: rgba(255,130,160,0.65); }
+
+/* ── asustado ── */
+
+/* ── cansado ── */
+
+/* ── confundido ── */
+
+/* ── sleeping ── */
+#bidi-face[data-state="sleeping"] .blush { opacity: 0.3; }
+
+/* ── sleepingDeep ── */
+#bidi-face[data-state="sleepingDeep"] .blush { opacity: 0.2; }
+
+/* ── triste ── */
+#bidi-face[data-state="triste"] .blush { opacity: 1; background: rgba(160,180,255,0.3); }

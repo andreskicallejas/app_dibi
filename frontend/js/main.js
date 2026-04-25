@@ -3,7 +3,7 @@
  * Entry point de BIDI. Conecta todos los módulos: cara, voz, socket.
  */
 
-import { BidiFace } from './bidi-face.js';
+import { Expresion } from './Expresion.js';
 import { VoiceIO } from './voice.js';
 import { BidiSocket } from './socket.js';
 import { LLMSettings } from './settings.js';
@@ -14,7 +14,20 @@ const caption   = document.getElementById('bidi-caption');
 const clock     = document.getElementById('bidi-clock');
 
 // ── Instancias ─────────────────────────────────────────────────
-const face     = new BidiFace();
+// Cara: usa try-catch para que un error de animación no bloquee el micrófono
+let face;
+try {
+  face = new Expresion();
+  console.log('[BIDI] Expresion cargada ✓');
+} catch (err) {
+  console.error('[BIDI] Error al iniciar Expresion:', err);
+  // Fallback: objeto sin operación para que el resto del código no rompa
+  face = {
+    setState() {}, getState() { return 'idle'; }, enableSleepMode() {},
+    hablar() {}, callar() {}, lookAt() {},
+  };
+}
+
 const voice    = new VoiceIO();
 const socket   = new BidiSocket('http://localhost:3000');
 const settings = new LLMSettings();
@@ -51,7 +64,7 @@ voice.addEventListener('transcript', async (e) => {
   face.setState('thinking');
 
   if (socket.connected) {
-    socket.sendMessage(text, sessionId, settings.getConfig());
+    socket.sendMessage(text, sessionId, settings.getConfig(), settings.getToneProfile());
   } else {
     // Fallback offline: respuesta placeholder
     await delay(800);
@@ -68,8 +81,8 @@ voice.addEventListener('error', (e) => {
 
 // ── Socket → respuesta ─────────────────────────────────────────
 socket.addEventListener('reply', async (e) => {
-  const { text } = e.detail;
-  await respondWith(text);
+  const { text, expression } = e.detail;
+  await respondWith(text, expression);
 });
 
 socket.addEventListener('state', (e) => {
@@ -95,13 +108,17 @@ btnListen.addEventListener('click', () => {
 });
 
 // ── Helpers ────────────────────────────────────────────────────
-async function respondWith(text) {
+async function respondWith(text, expression = 'idle') {
   setCaption(text);
   face.setState('talking');
   await voice.speak(text);
-  face.setState('idle');
-  // Limpiar caption después de 4 segundos
-  setTimeout(() => setCaption(''), 4000);
+  // Aplicar la expresión emocional elegida por el LLM, luego volver a idle
+  console.log('[BIDI] Aplicando expresión:', expression);
+  face.setState(expression);
+  setTimeout(() => {
+    face.setState('idle');
+    setCaption('');
+  }, 4000);
 }
 
 function setCaption(text) {

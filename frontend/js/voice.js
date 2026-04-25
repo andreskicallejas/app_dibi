@@ -81,12 +81,19 @@ export class VoiceIO extends EventTarget {
       utterance.pitch = pitch;
       utterance.volume = volume;
 
-      utterance.onstart = () => this.dispatchEvent(new Event('speaking-start'));
-      utterance.onend = () => {
-        this.dispatchEvent(new Event('speaking-end'));
+      // Chrome bug: onend a veces no se dispara — timeout de respaldo
+      // Estimamos duración: ~100ms por carácter, mínimo 1500ms, máximo 20s
+      const estimatedMs = Math.min(Math.max(text.length * 100, 1500), 20000);
+      const fallback = setTimeout(() => resolve(), estimatedMs + 1000);
+
+      const done = () => {
+        clearTimeout(fallback);
         resolve();
       };
-      utterance.onerror = () => resolve();
+
+      utterance.onstart = () => this.dispatchEvent(new Event('speaking-start'));
+      utterance.onend   = () => { this.dispatchEvent(new Event('speaking-end')); done(); };
+      utterance.onerror = () => done();
 
       this.synth.speak(utterance);
     });

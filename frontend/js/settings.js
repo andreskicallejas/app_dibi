@@ -1,10 +1,21 @@
 /**
  * settings.js
- * Gestiona la configuración del modelo de lenguaje (proveedor + token).
+ * Gestiona la configuración del modelo de lenguaje (proveedor + token)
+ * y el perfil de tono del asistente.
  * Persiste en localStorage. Inyecta UI en el DOM.
  */
 
-const STORAGE_KEY = 'bidi_llm_config';
+const STORAGE_KEY      = 'bidi_llm_config';
+const TONE_STORAGE_KEY = 'bidi_tone_profile';
+
+const TONE_DIMS = [
+  { id: 'emocion',      label: 'Emoción',      min: 'Muy frío / neutral',       max: 'Muy emocional / expresivo'  },
+  { id: 'formalidad',   label: 'Formalidad',   min: 'Muy informal / coloquial',  max: 'Muy formal / profesional'   },
+  { id: 'sarcasmo',     label: 'Sarcasmo',     min: 'Sin sarcasmo / directo',    max: 'Muy sarcástico / irónico'   },
+  { id: 'humor',        label: 'Humor',        min: 'Sin humor',                 max: 'Muy humorístico / bromista' },
+  { id: 'empatia',      label: 'Empatía',      min: 'Distante / objetivo',       max: 'Muy empático / cercano'     },
+  { id: 'creatividad',  label: 'Creatividad',  min: 'Literal / directo',         max: 'Muy creativo / imaginativo' },
+];
 
 const PROVIDERS = {
   anthropic: {
@@ -46,6 +57,7 @@ export class LLMSettings {
     this._render();
     this._bindEvents();
     this._updateBadge();
+    this._toneSettings = new ToneSettings();
   }
 
   /** Devuelve la configuración activa para enviar al socket */
@@ -53,6 +65,11 @@ export class LLMSettings {
     return this._config
       ? { provider: this._config.provider, model: this._config.model, token: this._config.token }
       : null;
+  }
+
+  /** Devuelve el perfil de tono activo */
+  getToneProfile() {
+    return this._toneSettings.getProfile();
   }
 
   /** Suscribirse a cambios de configuración */
@@ -92,6 +109,7 @@ export class LLMSettings {
     const menu = document.createElement('div');
     menu.id = 'user-menu';
     menu.innerHTML = `
+      <div class="menu-category">Configuración</div>
       <div class="menu-item" id="menu-llm">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="12" cy="12" r="3"/>
@@ -99,6 +117,15 @@ export class LLMSettings {
         </svg>
         Asignar modelo de lenguaje
         <span class="model-badge" id="menu-model-badge" style="display:none"></span>
+      </div>
+      <div class="menu-item" id="menu-tone">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/>
+          <path d="M8 14s1.5 2 4 2 4-2 4-2"/>
+          <line x1="9" y1="9" x2="9.01" y2="9"/>
+          <line x1="15" y1="9" x2="15.01" y2="9"/>
+        </svg>
+        Perfil de tono
       </div>`;
     document.body.appendChild(menu);
 
@@ -239,6 +266,11 @@ export class LLMSettings {
       this._openModal();
     });
 
+    document.getElementById('menu-tone').addEventListener('click', () => {
+      this._closeMenu();
+      this._toneSettings._openModal();
+    });
+
     // Cerrar modal
     document.getElementById('settings-close').addEventListener('click', () => this._closeModal());
     document.getElementById('settings-cancel').addEventListener('click', () => this._closeModal());
@@ -351,5 +383,133 @@ export class LLMSettings {
       console.warn('[settings] validate error:', err.message);
     }
     return false;
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  ToneSettings — perfil de tono del asistente
+// ══════════════════════════════════════════════════════════════════
+class ToneSettings {
+  constructor() {
+    this._profile = this._load();
+    this._render();
+    this._bindEvents();
+  }
+
+  /** Devuelve el perfil para enviarlo al backend */
+  getProfile() {
+    return { ...this._profile };
+  }
+
+  _defaultProfile() {
+    return Object.fromEntries(TONE_DIMS.map(d => [d.id, 50]));
+  }
+
+  _load() {
+    try {
+      const raw = localStorage.getItem(TONE_STORAGE_KEY);
+      return raw ? { ...this._defaultProfile(), ...JSON.parse(raw) } : this._defaultProfile();
+    } catch { return this._defaultProfile(); }
+  }
+
+  _save() {
+    localStorage.setItem(TONE_STORAGE_KEY, JSON.stringify(this._profile));
+  }
+
+  _render() {
+    const overlay = document.createElement('div');
+    overlay.id = 'tone-overlay';
+    overlay.innerHTML = `
+      <div id="tone-modal">
+        <div class="modal-header">
+          <h2>Perfil de tono</h2>
+          <button class="modal-close" id="tone-close" aria-label="Cerrar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="6" x2="6" y2="18"/>
+              <line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+        <p class="tone-desc">Ajusta cómo se expresa BIDI en sus respuestas.</p>
+        <div class="tone-sliders">
+          ${TONE_DIMS.map(d => `
+            <div class="tone-row">
+              <div class="tone-label-row">
+                <span class="tone-name">${d.label}</span>
+                <span class="tone-value" id="val-${d.id}">${this._profile[d.id]}</span>
+              </div>
+              <input
+                type="range"
+                class="tone-range"
+                id="slider-${d.id}"
+                min="0" max="100" step="1"
+                value="${this._profile[d.id]}"
+              />
+              <div class="tone-extremes">
+                <span>${d.min}</span>
+                <span>${d.max}</span>
+              </div>
+            </div>`).join('')}
+        </div>
+        <div class="modal-actions">
+          <button class="btn-secondary" id="tone-reset">Restablecer</button>
+          <button class="btn-primary" id="tone-save">Guardar</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    this._overlay = overlay;
+  }
+
+  _bindEvents() {
+    document.getElementById('tone-close').addEventListener('click', () => this._closeModal());
+    this._overlay.addEventListener('click', e => {
+      if (e.target === this._overlay) this._closeModal();
+    });
+
+    TONE_DIMS.forEach(d => {
+      const slider = document.getElementById(`slider-${d.id}`);
+      const valEl  = document.getElementById(`val-${d.id}`);
+      slider.addEventListener('input', () => {
+        valEl.textContent = slider.value;
+        this._updateThumbColor(slider);
+      });
+    });
+
+    document.getElementById('tone-reset').addEventListener('click', () => {
+      const defaults = this._defaultProfile();
+      TONE_DIMS.forEach(d => {
+        const slider = document.getElementById(`slider-${d.id}`);
+        document.getElementById(`val-${d.id}`).textContent = defaults[d.id];
+        slider.value = defaults[d.id];
+        this._updateThumbColor(slider);
+      });
+    });
+
+    document.getElementById('tone-save').addEventListener('click', () => {
+      TONE_DIMS.forEach(d => {
+        this._profile[d.id] = parseInt(document.getElementById(`slider-${d.id}`).value, 10);
+      });
+      this._save();
+      this._closeModal();
+    });
+  }
+
+  _updateThumbColor(slider) {
+    const pct = slider.value / 100;
+    slider.style.setProperty('--pct', pct);
+  }
+
+  _openModal() {
+    TONE_DIMS.forEach(d => {
+      const slider = document.getElementById(`slider-${d.id}`);
+      slider.value = this._profile[d.id];
+      document.getElementById(`val-${d.id}`).textContent = this._profile[d.id];
+      this._updateThumbColor(slider);
+    });
+    this._overlay.classList.add('open');
+  }
+
+  _closeModal() {
+    this._overlay.classList.remove('open');
   }
 }

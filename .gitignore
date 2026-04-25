@@ -18,3 +18,8 @@ Thumbs.db
 
 # Docker
 .dockerignore
+token.txt
+
+# Playground de diseño (pruebas locales, no va al repo)
+playground/
+limpieza.txt

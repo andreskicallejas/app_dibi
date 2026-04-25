@@ -1,2 +1,5 @@
 1 cd d:\Proyectos\app_dibi
 2 docker compose up --build
+npm run stop && npm run start
+npx serve -p 5500 ./frontend
+docker compose up -d
