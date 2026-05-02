@@ -1,6 +1,6 @@
 /**
  * main.js
- * Entry point de BIDI. Conecta todos los módulos: cara, voz, socket.
+ * Entry point de BIDI. Solo interacción por voz.
  */
 
 import { Expresion } from './Expresion.js';
@@ -14,14 +14,12 @@ const caption   = document.getElementById('bidi-caption');
 const clock     = document.getElementById('bidi-clock');
 
 // ── Instancias ─────────────────────────────────────────────────
-// Cara: usa try-catch para que un error de animación no bloquee el micrófono
 let face;
 try {
   face = new Expresion();
   console.log('[BIDI] Expresion cargada ✓');
 } catch (err) {
   console.error('[BIDI] Error al iniciar Expresion:', err);
-  // Fallback: objeto sin operación para que el resto del código no rompa
   face = {
     setState() {}, getState() { return 'idle'; }, enableSleepMode() {},
     hablar() {}, callar() {}, lookAt() {},
@@ -32,7 +30,6 @@ const voice    = new VoiceIO();
 const socket   = new BidiSocket('http://localhost:3000');
 const settings = new LLMSettings();
 
-// Sesión simple por tab
 const sessionId = crypto.randomUUID();
 
 // ── Reloj modo espera ──────────────────────────────────────────
@@ -58,25 +55,43 @@ voice.addEventListener('end', () => {
   if (face.getState() === 'listening') face.setState('thinking');
 });
 
-voice.addEventListener('transcript', async (e) => {
-  const text = e.detail.text;
-  setCaption(text);
+// Blob de audio listo → transcribir con Whisper → enviar al socket
+voice.addEventListener('audioready', async (e) => {
+  const config = settings.getConfig();
+  if (!config?.token) {
+    respondWith('Configura tu modelo de lenguaje primero.');
+    return;
+  }
+
+  setCaption('…procesando…');
   face.setState('thinking');
 
-  if (socket.connected) {
-    socket.sendMessage(text, sessionId, settings.getConfig(), settings.getToneProfile());
-  } else {
-    // Fallback offline: respuesta placeholder
-    await delay(800);
-    await respondWith('No estoy conectado al servidor ahora mismo.');
+  try {
+    const text = await transcribeWithWhisper(e.detail.blob, config.token);
+    if (!text) { face.setState('idle'); setCaption(''); return; }
+
+    setCaption(text);
+    if (socket.connected) {
+      socket.sendMessage(text, sessionId, config, settings.getToneProfile());
+    } else {
+      delay(800).then(() => respondWith('No estoy conectado al servidor ahora mismo.'));
+    }
+  } catch (err) {
+    console.error('[BIDI] Whisper error:', err);
+    respondWith('Mmm, algo salió mal. ¿Puedes repetirlo?');
   }
 });
 
 voice.addEventListener('error', (e) => {
-  console.warn('Voice error:', e.detail.error);
+  console.warn('[BIDI] Voice error:', e.detail.error);
   face.setState('idle');
   btnListen.classList.remove('listening');
-  setCaption('');
+  if (e.detail.error === 'not-allowed') {
+    setCaption('⚠ Permiso de micrófono denegado.');
+  } else {
+    setCaption('');
+  }
+  setTimeout(() => setCaption(''), 4000);
 });
 
 // ── Socket → respuesta ─────────────────────────────────────────
@@ -86,8 +101,7 @@ socket.addEventListener('reply', async (e) => {
 });
 
 socket.addEventListener('state', (e) => {
-  const { state } = e.detail;
-  face.setState(state);
+  face.setState(e.detail.state);
 });
 
 socket.addEventListener('connected', () => {
@@ -108,23 +122,31 @@ btnListen.addEventListener('click', () => {
 });
 
 // ── Helpers ────────────────────────────────────────────────────
+async function transcribeWithWhisper(blob, token) {
+  const form = new FormData();
+  form.append('file', blob, 'audio.webm');
+  form.append('model', 'whisper-1');
+  form.append('language', 'es');
+
+  const res = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+    method: 'POST',
+    headers: { 'Authorization': `Bearer ${token}` },
+    body: form,
+  });
+
+  if (!res.ok) throw new Error(`Whisper ${res.status}`);
+  const data = await res.json();
+  return data.text?.trim() || '';
+}
+
 async function respondWith(text, expression = 'idle') {
   setCaption(text);
   face.setState('talking');
   await voice.speak(text);
-  // Aplicar la expresión emocional elegida por el LLM, luego volver a idle
-  console.log('[BIDI] Aplicando expresión:', expression);
+  console.log('[BIDI] Expresión:', expression);
   face.setState(expression);
-  setTimeout(() => {
-    face.setState('idle');
-    setCaption('');
-  }, 4000);
+  setTimeout(() => { face.setState('idle'); setCaption(''); }, 4000);
 }
 
-function setCaption(text) {
-  caption.textContent = text;
-}
-
-function delay(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
-}
+function setCaption(text) { caption.textContent = text; }
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }

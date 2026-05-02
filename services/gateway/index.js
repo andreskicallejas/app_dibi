@@ -33,7 +33,7 @@ const io = new Server(server, {
 io.on('connection', (socket) => {
   console.log(`[gateway] Cliente conectado: ${socket.id}`);
 
-  socket.on('user:message', async ({ text, sessionId, llmConfig }) => {
+  socket.on('user:message', async ({ text, sessionId, llmConfig, toneProfile }) => {
     if (!text || typeof text !== 'string') return;
 
     try {
@@ -47,12 +47,14 @@ io.on('connection', (socket) => {
       // 2. Notificar al servicio de comportamiento: usuario habló
       axios.post(`${BEHAVIOR_URL}/event`, { event: 'user_spoke', sessionId }).catch(() => {});
 
-      // 3. Llamar al servicio de conversación (reenviar llmConfig si está presente)
+      // 3. Llamar al servicio de conversación
+      console.log(`[gateway] toneProfile enviado:`, JSON.stringify(toneProfile));
       const { data } = await axios.post(`${CONVERSATION_URL}/chat`, {
         text,
         sessionId,
         facts,
         llmConfig: llmConfig || null,
+        toneProfile: toneProfile || null,
       });
 
       const reply = data.reply || '';
@@ -71,7 +73,9 @@ io.on('connection', (socket) => {
 
     } catch (err) {
       console.error('[gateway] Error procesando mensaje:', err.message);
-      socket.emit('bidi:reply', { text: 'Mmm, algo salió mal. ¿Puedes repetirlo?' });
+      // Si conversation devolvió un reply en el body del error, usarlo
+      const fallbackReply = err.response?.data?.reply || 'Mmm, algo salió mal. ¿Puedes repetirlo?';
+      socket.emit('bidi:reply', { text: fallbackReply, expression: 'confundido' });
     }
   });
 

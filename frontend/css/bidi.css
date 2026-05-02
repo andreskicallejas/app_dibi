@@ -509,3 +509,188 @@
 
 /* ── triste ── */
 #bidi-face[data-state="triste"] .blush { opacity: 1; background: rgba(160,180,255,0.3); }
+
+/* ===================================================================
+   SKINS — tipos de ojos, cejas y boca
+   Controlados por data-ojo-tipo, data-ceja-tipo, data-boca-tipo en #bidi-face
+   ================================================================ */
+
+/* ══════════════════════════════════════════════════════════════
+   OJOS
+   ══════════════════════════════════════════════════════════════ */
+
+/* ── kawaii (default) — circular, reflejo grande ── */
+/* sin cambios: usa los valores base */
+
+/* ── anime — ovalado verticalmente, pupila oscura grande ── */
+#bidi-face[data-ojo-tipo="anime"] .eye {
+  height: clamp(100px, 22vw, 165px);
+  width:  clamp(70px, 15.5vw, 116px);
+  background: #251844;
+}
+#bidi-face[data-ojo-tipo="anime"] .pupil {
+  width: 76%;
+  height: 76%;
+  background: #100830;
+  border-radius: 50%;
+}
+#bidi-face[data-ojo-tipo="anime"] .shine {
+  width: 68%;
+  height: 68%;
+  top: 4%;
+  left: 4%;
+}
+#bidi-face[data-ojo-tipo="anime"] .pupil::after {
+  width: 30%;
+  height: 30%;
+  bottom: 14%;
+  right: 12%;
+}
+/* Eyelids del anime siguen la forma del ojo modificado */
+#bidi-face[data-ojo-tipo="anime"] .eyelid.top    { border-radius: 50% 50% 0 0; }
+#bidi-face[data-ojo-tipo="anime"] .eyelid.bottom { border-radius: 0 0 50% 50%; }
+
+/* ── pixel — cuadrado/angular, pupila rectangular ── */
+#bidi-face[data-ojo-tipo="pixel"] .eye {
+  border-radius: 10px;
+  background: #1e1640;
+}
+#bidi-face[data-ojo-tipo="pixel"] .iris  { border-radius: 6px; }
+#bidi-face[data-ojo-tipo="pixel"] .pupil {
+  width: 72%;
+  height: 72%;
+  border-radius: 4px;
+  background: #0c0826;
+}
+#bidi-face[data-ojo-tipo="pixel"] .shine {
+  border-radius: 2px;
+  width: 38%;
+  height: 38%;
+  top: 8%;
+  left: 8%;
+}
+#bidi-face[data-ojo-tipo="pixel"] .pupil::after {
+  border-radius: 2px;
+  width: 26%;
+  height: 26%;
+}
+/* Eyelids pixelados: bordes rectos */
+#bidi-face[data-ojo-tipo="pixel"] .eyelid.top    { border-radius: 4px 4px 0 0; }
+#bidi-face[data-ojo-tipo="pixel"] .eyelid.bottom { border-radius: 0 0 4px 4px; }
+
+/* ── gatito — almendrado horizontal, pupila en hendidura vertical ── */
+#bidi-face[data-ojo-tipo="gatito"] .eye {
+  width:  clamp(88px, 20vw, 148px);
+  height: clamp(48px, 10.5vw, 78px);
+  border-radius: 50%;
+  background: #20184a;
+}
+#bidi-face[data-ojo-tipo="gatito"] .pupil {
+  width: 28%;
+  height: 82%;
+  background: #080420;
+  border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+}
+#bidi-face[data-ojo-tipo="gatito"] .shine {
+  width: 55%;
+  height: 30%;
+  top: 8%;
+  left: 4%;
+  border-radius: 50%;
+  opacity: 0.9;
+}
+#bidi-face[data-ojo-tipo="gatito"] .pupil::after {
+  width: 70%;
+  height: 22%;
+  bottom: 16%;
+  right: 5%;
+  border-radius: 50%;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   CEJAS
+   ══════════════════════════════════════════════════════════════ */
+
+/* ── arco (default) — sin cambios ── */
+
+/* ── recta — línea plana, mantiene transforms de expresión ── */
+#bidi-face[data-ceja-tipo="recta"] .eyebrow {
+  background: #2d2260;
+  border: none;
+  height: clamp(4px, 0.85vw, 7px);
+  border-radius: 4px;
+  width: clamp(24px, 5.5vw, 44px);
+}
+/* Asegurar que ningún data-forma restaure el borde */
+#bidi-face[data-ceja-tipo="recta"] .eyebrow[data-forma] {
+  background: #2d2260;
+  border: none;
+  height: clamp(4px, 0.85vw, 7px);
+  border-radius: 4px;
+}
+
+/* ── gruesa — arco más grueso y amplio ── */
+#bidi-face[data-ceja-tipo="gruesa"] .eyebrow {
+  border-top-width: clamp(6px, 1.3vw, 10px);
+  width: clamp(30px, 6.5vw, 52px);
+  border-top-color: #1e163a;
+}
+
+/* ── mini — arco pequeño y delicado ── */
+#bidi-face[data-ceja-tipo="mini"] .eyebrow {
+  width: clamp(13px, 2.8vw, 21px);
+  height: clamp(7px, 1.5vw, 12px);
+  border-top-width: clamp(2px, 0.4vw, 3px);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   BOCA
+   ══════════════════════════════════════════════════════════════ */
+
+/* ── curva (default) — sin cambios ── */
+
+/* ── gatito — doble arco ω, sin importar la expresión ── */
+#bidi-face[data-boca-tipo="gatito"] #bidi-mouth {
+  border-color: transparent !important;
+  background:   transparent !important;
+  overflow: visible;
+  width: clamp(30px, 6.5vw, 52px);
+  height: clamp(12px, 2.5vw, 20px);
+}
+#bidi-face[data-boca-tipo="gatito"] #bidi-mouth.hablando {
+  animation: none;
+}
+#bidi-face[data-boca-tipo="gatito"] #bidi-mouth::before,
+#bidi-face[data-boca-tipo="gatito"] #bidi-mouth::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 48%;
+  height: 100%;
+  border-bottom: clamp(2px, 0.45vw, 4px) solid #2d2260;
+  border-radius: 0 0 50% 50%;
+  transition: all 0.25s ease;
+}
+#bidi-face[data-boca-tipo="gatito"] #bidi-mouth::before { left: 0; }
+#bidi-face[data-boca-tipo="gatito"] #bidi-mouth::after  { right: 0; }
+
+/* gatito hablando: arcos se abren un poco */
+#bidi-face[data-boca-tipo="gatito"] #bidi-mouth.hablando::before,
+#bidi-face[data-boca-tipo="gatito"] #bidi-mouth.hablando::after {
+  height: 140%;
+}
+
+/* ── gordita — arco más grueso, amplio y redondeado ── */
+#bidi-face[data-boca-tipo="gordita"] #bidi-mouth {
+  border-bottom-width: clamp(4px, 0.8vw, 6px);
+  width: clamp(36px, 8vw, 62px);
+  height: clamp(18px, 3.8vw, 29px);
+  border-bottom-color: #2d2260;
+}
+
+/* ── micro — diminuta, puntito de boca ── */
+#bidi-face[data-boca-tipo="micro"] #bidi-mouth {
+  width: clamp(12px, 2.5vw, 20px);
+  height: clamp(6px, 1.2vw, 9px);
+  border-bottom-width: clamp(2px, 0.35vw, 3px);
+}

@@ -1,95 +1,116 @@
 /**
  * voice.js
- * STT y TTS usando Web Speech API nativa del browser.
- * Emite eventos: 'transcript', 'start', 'end', 'error'
+ * STT: MediaRecorder + OpenAI Whisper (funciona en cualquier navegador)
+ * TTS: Web Speech API nativa
+ * Eventos: 'audioready' (blob listo), 'start', 'end', 'error'
  */
 
 export class VoiceIO extends EventTarget {
   constructor() {
     super();
-    this.recognition = null;
-    this.synth = window.speechSynthesis;
-    this.isListening = false;
-    this._initSTT();
+    this.synth        = window.speechSynthesis;
+    this.isListening  = false;
+    this._recorder    = null;
+    this._chunks      = [];
+    this._stream      = null;
+    this._audioCtx    = null;
+    this._analyser    = null;
+    this._silenceTimer = null;
+    this._rafId       = null;
   }
 
-  _initSTT() {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      console.warn('Web Speech API no disponible en este navegador.');
+  async startListening() {
+    if (this.isListening) return;
+    try {
+      this._stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (err) {
+      const code = err.name === 'NotAllowedError' ? 'not-allowed' : 'mic-error';
+      this.dispatchEvent(new CustomEvent('error', { detail: { error: code } }));
       return;
     }
 
-    this.recognition = new SpeechRecognition();
-    this.recognition.lang = 'es-ES';
-    this.recognition.interimResults = false;
-    this.recognition.maxAlternatives = 1;
-    this.recognition.continuous = false;
-    // Dar más tiempo para detectar voz
-    this.recognition.onsoundstart = () => {};  // mantiene vivo el contexto de audio
+    this._chunks  = [];
+    this._recorder = new MediaRecorder(this._stream);
 
-    this.recognition.onstart = () => {
-      this.isListening = true;
-      this.dispatchEvent(new Event('start'));
+    this._recorder.ondataavailable = (e) => {
+      if (e.data.size > 0) this._chunks.push(e.data);
     };
 
-    this.recognition.onresult = (event) => {
-      const transcript = event.results[0][0].transcript.trim();
-      this.dispatchEvent(new CustomEvent('transcript', { detail: { text: transcript } }));
-    };
-
-    this.recognition.onend = () => {
-      this.isListening = false;
+    this._recorder.onstop = () => {
+      const blob = new Blob(this._chunks, { type: 'audio/webm' });
+      this._cleanup();
+      this.dispatchEvent(new CustomEvent('audioready', { detail: { blob } }));
       this.dispatchEvent(new Event('end'));
     };
 
-    this.recognition.onerror = (event) => {
-      this.isListening = false;
-      // no-speech es normal si el usuario no habló, no es un error crítico
-      if (event.error !== 'no-speech') {
-        console.warn('[voice] error:', event.error);
-      }
-      this.dispatchEvent(new CustomEvent('error', { detail: { error: event.error } }));
-    };
-  }
-
-  startListening() {
-    if (!this.recognition || this.isListening) return;
-    try {
-      this.recognition.start();
-    } catch (e) {
-      console.error('Error al iniciar reconocimiento:', e);
-    }
+    this._recorder.start();
+    this.isListening = true;
+    this.dispatchEvent(new Event('start'));
+    this._startSilenceDetection();
   }
 
   stopListening() {
-    if (!this.recognition || !this.isListening) return;
-    this.recognition.stop();
+    if (!this.isListening || !this._recorder) return;
+    this.isListening = false;
+    this._clearSilence();
+    try { this._recorder.stop(); } catch (_) {}
   }
 
-  /** Sintetiza texto como voz */
+  // ── Detección de silencio (auto-stop tras 2s sin voz) ──────────
+  _startSilenceDetection() {
+    try {
+      this._audioCtx  = new AudioContext();
+      this._analyser  = this._audioCtx.createAnalyser();
+      this._analyser.fftSize = 512;
+      const src = this._audioCtx.createMediaStreamSource(this._stream);
+      src.connect(this._analyser);
+      this._checkSilence();
+    } catch (_) { /* no VAD si AudioContext falla */ }
+  }
+
+  _checkSilence() {
+    if (!this.isListening) return;
+    const data = new Uint8Array(this._analyser.frequencyBinCount);
+    this._analyser.getByteFrequencyData(data);
+    const avg = data.reduce((a, b) => a + b, 0) / data.length;
+
+    if (avg < 6) {
+      if (!this._silenceTimer) {
+        this._silenceTimer = setTimeout(() => { if (this.isListening) this.stopListening(); }, 2200);
+      }
+    } else {
+      this._clearSilence(false);
+    }
+
+    this._rafId = requestAnimationFrame(() => this._checkSilence());
+  }
+
+  _clearSilence(cancelRaf = true) {
+    if (this._silenceTimer) { clearTimeout(this._silenceTimer); this._silenceTimer = null; }
+    if (cancelRaf && this._rafId) { cancelAnimationFrame(this._rafId); this._rafId = null; }
+  }
+
+  _cleanup() {
+    this._clearSilence();
+    if (this._audioCtx) { this._audioCtx.close().catch(() => {}); this._audioCtx = null; }
+    if (this._stream)   { this._stream.getTracks().forEach(t => t.stop()); this._stream = null; }
+  }
+
+  // ── TTS (sin cambios) ──────────────────────────────────────────
   speak(text, { rate = 1, pitch = 1.05, volume = 1 } = {}) {
     return new Promise((resolve) => {
       if (!this.synth) { resolve(); return; }
-
-      // Cancelar habla previa
       this.synth.cancel();
 
       const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'es-ES';
-      utterance.rate = rate;
-      utterance.pitch = pitch;
+      utterance.lang   = 'es-ES';
+      utterance.rate   = rate;
+      utterance.pitch  = pitch;
       utterance.volume = volume;
 
-      // Chrome bug: onend a veces no se dispara — timeout de respaldo
-      // Estimamos duración: ~100ms por carácter, mínimo 1500ms, máximo 20s
       const estimatedMs = Math.min(Math.max(text.length * 100, 1500), 20000);
       const fallback = setTimeout(() => resolve(), estimatedMs + 1000);
-
-      const done = () => {
-        clearTimeout(fallback);
-        resolve();
-      };
+      const done = () => { clearTimeout(fallback); resolve(); };
 
       utterance.onstart = () => this.dispatchEvent(new Event('speaking-start'));
       utterance.onend   = () => { this.dispatchEvent(new Event('speaking-end')); done(); };
@@ -99,7 +120,6 @@ export class VoiceIO extends EventTarget {
     });
   }
 
-  isSpeaking() {
-    return this.synth?.speaking ?? false;
-  }
+  isSpeaking() { return this.synth?.speaking ?? false; }
 }
+

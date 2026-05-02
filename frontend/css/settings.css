@@ -385,3 +385,316 @@
   color: rgba(255,255,255,0.28);
   line-height: 1.3;
 }
+
+/* ===== PROFILES MODAL ===== */
+#profiles-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.65);
+  z-index: 300;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(4px);
+}
+#profiles-overlay.open { display: flex; }
+
+#profiles-modal {
+  background: #12102a;
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 20px;
+  padding: 2rem;
+  width: min(420px, 90vw);
+  max-height: 85vh;
+  overflow-y: auto;
+  box-shadow: 0 24px 60px rgba(0,0,0,0.6);
+  animation: modal-in 0.2s ease-out;
+}
+
+#profiles-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 1.2rem;
+  min-height: 40px;
+}
+
+.profiles-empty {
+  font-size: 0.82rem;
+  color: rgba(255,255,255,0.3);
+  text-align: center;
+  padding: 1rem 0;
+}
+
+.profile-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255,255,255,0.07);
+  background: rgba(255,255,255,0.03);
+  transition: background 0.15s, border-color 0.15s;
+}
+.profile-row:hover {
+  background: rgba(255,255,255,0.07);
+}
+.profile-row.profile-active {
+  border-color: #6366f1;
+  background: rgba(99,102,241,0.12);
+}
+
+.profile-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.profile-name {
+  font-size: 0.9rem;
+  color: rgba(255,255,255,0.88);
+  font-weight: 500;
+}
+.profile-badge {
+  font-size: 0.65rem;
+  padding: 2px 7px;
+  border-radius: 20px;
+  background: rgba(99,102,241,0.3);
+  color: #a5b4fc;
+}
+
+.profile-actions {
+  display: flex;
+  gap: 4px;
+}
+.profile-select-btn,
+.profile-delete-btn {
+  background: none;
+  border: none;
+  color: rgba(255,255,255,0.35);
+  cursor: pointer;
+  padding: 5px;
+  border-radius: 6px;
+  display: flex;
+  transition: color 0.15s, background 0.15s;
+}
+.profile-select-btn:hover { color: #a5b4fc; background: rgba(99,102,241,0.15); }
+.profile-delete-btn:hover { color: #f87171; background: rgba(248,113,113,0.12); }
+
+.profile-new-row {
+  display: flex;
+  gap: 8px;
+}
+.profile-new-row input {
+  flex: 1;
+  padding: 9px 12px;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 10px;
+  color: #fff;
+  font-size: 0.88rem;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.profile-new-row input:focus { border-color: rgba(99,102,241,0.6); }
+.profile-new-row input::placeholder { color: rgba(255,255,255,0.25); }
+
+/* ===================================================================
+   SKIN MODAL — Apariencia
+   ================================================================ */
+
+#skin-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.6);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1010;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+#skin-overlay.open { opacity: 1; pointer-events: all; }
+
+#skin-modal {
+  background: #1a1333;
+  border: 1px solid rgba(99,102,241,0.25);
+  border-radius: 18px;
+  padding: 28px 24px 20px;
+  width: min(420px, 94vw);
+  max-height: 85vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: 0 12px 48px rgba(0,0,0,0.55);
+}
+
+/* Sections */
+.skin-section { display: flex; flex-direction: column; gap: 8px; }
+
+.skin-section-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.4);
+}
+
+.skin-options {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.skin-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 6px 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,0.07);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+  background: rgba(255,255,255,0.03);
+}
+.skin-option:hover { border-color: rgba(99,102,241,0.4); background: rgba(99,102,241,0.08); }
+.skin-option.selected {
+  border-color: #6366f1;
+  background: rgba(99,102,241,0.18);
+}
+.skin-option span {
+  font-size: 0.68rem;
+  color: rgba(255,255,255,0.6);
+  text-align: center;
+}
+.skin-option.selected span { color: #a5b4fc; }
+
+/* Preview thumbnails */
+.skin-prev {
+  width: 36px;
+  height: 36px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── Ojos ── */
+.skin-prev-ojo-kawaii {
+  width: 26px; height: 26px;
+  background: #2a1e4a;
+  border-radius: 50%;
+}
+.skin-prev-ojo-kawaii::after {
+  content: '';
+  position: absolute;
+  top: 4px; left: 4px;
+  width: 10px; height: 10px;
+  background: #fff;
+  border-radius: 50%;
+  opacity: 0.85;
+}
+.skin-prev-ojo-anime {
+  width: 20px; height: 30px;
+  background: #251844;
+  border-radius: 50%;
+}
+.skin-prev-ojo-anime::after {
+  content: '';
+  position: absolute;
+  top: 4px; left: 3px;
+  width: 11px; height: 11px;
+  background: #fff;
+  border-radius: 50%;
+}
+.skin-prev-ojo-pixel {
+  width: 26px; height: 26px;
+  background: #1e1640;
+  border-radius: 5px;
+}
+.skin-prev-ojo-pixel::after {
+  content: '';
+  position: absolute;
+  top: 5px; left: 5px;
+  width: 9px; height: 9px;
+  background: #fff;
+  border-radius: 2px;
+  opacity: 0.85;
+}
+.skin-prev-ojo-gatito {
+  width: 32px; height: 16px;
+  background: #20184a;
+  border-radius: 50%;
+}
+.skin-prev-ojo-gatito::after {
+  content: '';
+  position: absolute;
+  top: 3px; left: 4px;
+  width: 14px; height: 6px;
+  background: #fff;
+  border-radius: 50%;
+  opacity: 0.8;
+}
+
+/* ── Cejas ── */
+.skin-prev-ceja-arco {
+  width: 26px; height: 12px;
+  border-top: 3px solid #2d2260;
+  border-radius: 50%;
+}
+.skin-prev-ceja-recta {
+  width: 26px; height: 4px;
+  background: #2d2260;
+  border-radius: 2px;
+  margin-top: 8px;
+}
+.skin-prev-ceja-gruesa {
+  width: 28px; height: 12px;
+  border-top: 7px solid #1e163a;
+  border-radius: 50%;
+}
+.skin-prev-ceja-mini {
+  width: 14px; height: 9px;
+  border-top: 2px solid #2d2260;
+  border-radius: 50%;
+}
+
+/* ── Boca ── */
+.skin-prev-boca-curva {
+  width: 24px; height: 11px;
+  border-bottom: 3px solid #2d2260;
+  border-radius: 0 0 50% 50%;
+  margin-top: 12px;
+}
+.skin-prev-boca-gatito {
+  width: 26px; height: 10px;
+  position: relative;
+  margin-top: 14px;
+}
+.skin-prev-boca-gatito::before,
+.skin-prev-boca-gatito::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 48%;
+  height: 100%;
+  border-bottom: 3px solid #2d2260;
+  border-radius: 0 0 50% 50%;
+}
+.skin-prev-boca-gatito::before { left: 0; }
+.skin-prev-boca-gatito::after  { right: 0; }
+.skin-prev-boca-gordita {
+  width: 32px; height: 17px;
+  border-bottom: 5px solid #2d2260;
+  border-radius: 0 0 50% 50%;
+  margin-top: 10px;
+}
+.skin-prev-boca-micro {
+  width: 12px; height: 7px;
+  border-bottom: 2px solid #2d2260;
+  border-radius: 0 0 50% 50%;
+  margin-top: 17px;
+}

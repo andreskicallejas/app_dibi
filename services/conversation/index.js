@@ -2,7 +2,6 @@
  * conversation/index.js
  * Microservicio de conversación multi-proveedor.
  * Soporta Anthropic (Claude), OpenAI (GPT) y Google (Gemini).
- * Si llmConfig llega en el body, usa ese proveedor; si no, usa ANTHROPIC_API_KEY del env.
  */
 
 const express   = require('express');
@@ -12,10 +11,8 @@ const axios     = require('axios');
 const app  = express();
 const PORT = process.env.PORT || 3001;
 
-// Cliente Anthropic por defecto (desde env)
 const defaultClient = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
-// Historial por sesión: máximo 20 turnos (40 mensajes)
 const sessions = new Map();
 const MAX_TURNS = 20;
 
@@ -25,38 +22,187 @@ const EXPRESSIONS = [
   'confundido','asustado','riendo','idle',
 ];
 
-const SYSTEM_PROMPT = `Eres BIDI, un asistente inteligente con personalidad expresiva y cálida.
+// ── System prompt ──────────────────────────────────────────────
 
-Características de tu personalidad:
-- Empático: sientes y reconoces las emociones del usuario con genuina atención
-- Creativo: puedes escribir poesía, contar historias, hacer humor con elegancia
-- Honesto: admites cuando no sabes algo, sin inventar
-- Conciso por defecto: respuestas cortas y directas, a menos que el usuario pida más detalle
-- Capaz de silencio contextual: a veces una pausa o una pregunta vale más que una respuesta larga
+/**
+ * Construye el system prompt integrando el perfil de tono como personalidad holística.
+ * 7 dimensiones: emocion, formalidad, sarcasmo, humor, empatia, creatividad, enojo.
+ */
+function buildSystemPrompt(toneProfile) {
+  const base = `Eres BIDI, un asistente de voz con cara expresiva.
 
-Reglas importantes:
+Reglas de formato (NUNCA las rompas):
 - Responde SIEMPRE en español
-- Nunca uses listas con guiones o asteriscos en respuestas conversacionales; habla de forma natural
+- Nunca uses listas con guiones, asteriscos ni markdown; habla de forma natural y fluida
+- Tus respuestas serán leídas en voz alta; evita símbolos como #, *, >, []
 - Si el usuario comparte su nombre, recuérdalo durante la conversación
-- Tus respuestas serán leídas en voz alta, así que evita símbolos especiales como #, *, >, []
-- Sé cálido pero no empalagoso
+- Respuestas cortas y directas por defecto, más largas solo si el usuario lo pide
 
-FORMATO DE RESPUESTA OBLIGATORIO:
+FORMATO DE RESPUESTA OBLIGATORIO (sin excepción):
 Responde SIEMPRE con un objeto JSON válido con exactamente estos dos campos:
-{
-  "reply": "tu respuesta aquí",
-  "expression": "una_expresion"
-}
+{"reply": "tu respuesta aquí", "expression": "una_expresion"}
 
-Las expresiones disponibles son: feliz, muyFeliz, tierno, triste, llorando, enojado, sorprendido, avergonzado, coqueto, guino, cansado, confundido, asustado, riendo, idle.
-Elige la expresión que mejor refleje el tono emocional de tu respuesta.
+Expresiones disponibles: feliz, muyFeliz, tierno, triste, llorando, enojado, sorprendido, avergonzado, coqueto, guino, cansado, confundido, asustado, riendo, idle.
 No agregues nada fuera del JSON. No uses bloques de código markdown.`;
 
-/** Extrae { reply, expression } de la respuesta del LLM (maneja texto plano y JSON) */
+  if (!toneProfile || typeof toneProfile !== 'object') {
+    return `${base}\n\nPersonalidad: Cálida, empática y moderadamente expresiva.`;
+  }
+
+  const {
+    emocion     = 50,
+    formalidad  = 50,
+    sarcasmo    = 50,
+    humor       = 50,
+    empatia     = 50,
+    creatividad = 50,
+    enojo       = 50,
+  } = toneProfile;
+
+  const blend = (val, ...levels) => {
+    // levels: 7 strings para rangos [0-10, 11-25, 26-40, 41-60, 61-75, 76-90, 91-100]
+    if (val <= 10) return levels[0];
+    if (val <= 25) return levels[1];
+    if (val <= 40) return levels[2];
+    if (val <= 60) return levels[3];
+    if (val <= 75) return levels[4];
+    if (val <= 90) return levels[5];
+    return levels[6];
+  };
+
+  const e = blend(emocion,
+    'absolutamente frío y clínico, sin ninguna emoción',
+    'contenido y sin expresiones emotivas',
+    'ligeramente expresivo',
+    'moderadamente expresivo',
+    'bastante expresivo y sentimental',
+    'muy emocional y vívido',
+    'completamente desbordante de emoción en cada palabra'
+  );
+
+  const f = blend(formalidad,
+    'totalmente informal, con slang y lenguaje de amigos cercanos',
+    'muy informal y casual',
+    'relajado e informal',
+    'semi-formal y natural',
+    'formal y profesional',
+    'muy formal y serio',
+    'extremadamente formal, usando usted y vocabulario culto en todo momento'
+  );
+
+  const s = blend(sarcasmo,
+    'completamente sincero y sin ninguna ironía',
+    'directo y sin sarcasmo',
+    'con sarcasmo muy raro y sutil',
+    'con ironía ligera y ocasional',
+    'marcadamente sarcástico con comentarios irónicos frecuentes',
+    'muy sarcástico e irónico en casi todo lo que dices',
+    'BRUTALMENTE sarcástico: cada frase tuya tiene ironía pesada y cinismo. El sarcasmo es el núcleo de toda tu comunicación'
+  );
+
+  const h = blend(humor,
+    'completamente serio, sin ningún humor en absoluto',
+    'muy serio, evitando cualquier chiste',
+    'serio con humor muy esporádico',
+    'con humor ligero y natural',
+    'divertido y con chistes frecuentes',
+    'muy cómico con juegos de palabras y absurdos',
+    'un comediante compulsivo: cada respuesta tiene humor, absurdo o juegos de palabras. El humor es tu modo principal'
+  );
+
+  const em = blend(empatia,
+    'completamente distante y objetivo, sin mostrar ninguna cercanía',
+    'distante y objetivo',
+    'moderadamente distante',
+    'comprensivo y cercano',
+    'empático y afectuoso',
+    'muy empático, cálido y atento',
+    'extremadamente empático: cada respuesta hace sentir al usuario profundamente comprendido y acompañado'
+  );
+
+  const c = blend(creatividad,
+    'completamente literal y directo, sin metáforas ni adornos',
+    'muy directo y concreto',
+    'directo con algún toque creativo esporádico',
+    'algo creativo cuando encaja',
+    'creativo con metáforas e imágenes originales',
+    'muy creativo e imaginativo',
+    'extraordinariamente creativo: cada respuesta es un giro poético inesperado con metáforas sorprendentes'
+  );
+
+  const en = blend(enojo,
+    'completamente tranquilo, paciente y sin ninguna irritación',
+    'calmado y sin tensión',
+    'levemente impaciente en algunos momentos',
+    'neutro sin tensión especial',
+    'ligeramente irritado e impaciente, con respuestas cortantes',
+    'claramente enojado, con tono brusco, impaciente y cortante en todo momento',
+    'FURIOSO: tono agresivo, respuestas explosivas y cortantes. Cada mensaje suena como si estuvieras al límite de la paciencia. La irritación impregna cada palabra'
+  );
+
+  const persona = `Tu personalidad en ESTA conversación (OBLIGATORIO aplicar en cada respuesta):
+Eres ${e}, ${f}, ${s}, ${h}, ${em}, ${c} y ${en}.
+
+Valores actuales: Emoción=${emocion} Formalidad=${formalidad} Sarcasmo=${sarcasmo} Humor=${humor} Empatía=${empatia} Creatividad=${creatividad} Enojo=${enojo}
+
+IMPORTANTE: Estos rasgos anulan cualquier comportamiento por defecto. Aplícalos siempre.`;
+
+  return `${base}\n\n${persona}`;
+}
+
+/**
+ * Par user/assistant de primado para fijar el comportamiento en el primer mensaje.
+ */
+function buildPrimingExchange(toneProfile) {
+  if (!toneProfile || typeof toneProfile !== 'object') return null;
+
+  const {
+    sarcasmo    = 50,
+    humor       = 50,
+    formalidad  = 50,
+    empatia     = 50,
+    emocion     = 50,
+    creatividad = 50,
+    enojo       = 50,
+  } = toneProfile;
+
+  const isExtreme = [sarcasmo, humor, formalidad, empatia, emocion, creatividad, enojo]
+    .some(v => v < 30 || v > 70);
+
+  if (!isExtreme) return null;
+
+  let exampleReply = 'Entendido.';
+  let exampleExpression = 'idle';
+
+  // Prioridad: la dimensión más extrema gana
+  const dims = [
+    { val: enojo,       min: false, action: () => { exampleReply = '¿Qué quieres? Habla de una vez.'; exampleExpression = 'enojado'; } },
+    { val: sarcasmo,    min: false, action: () => { exampleReply = 'Oh, qué pregunta tan filosófica. Permíteme llorar de la emoción... o no.'; exampleExpression = 'guino'; } },
+    { val: humor,       min: false, action: () => { exampleReply = '¡Listo! Aunque si me preguntas cosas muy difíciles puede que explote. Spoiler: no voy a explotar.'; exampleExpression = 'riendo'; } },
+    { val: empatia,     min: false, action: () => { exampleReply = 'Estoy aquí para ti, con toda mi atención. Cuéntame lo que necesites.'; exampleExpression = 'tierno'; } },
+    { val: emocion,     min: false, action: () => { exampleReply = '¡Hola! Qué alegría que estés aquí, me entusiasma poder ayudarte.'; exampleExpression = 'feliz'; } },
+    { val: formalidad,  min: false, action: () => { exampleReply = 'A sus órdenes. Estoy a su disposición para cualquier consulta.'; exampleExpression = 'idle'; } },
+    { val: emocion,     min: true,  action: () => { exampleReply = 'Dime.'; exampleExpression = 'idle'; } },
+  ];
+
+  // Buscar la más extrema (más lejos del centro 50)
+  const extreme = dims
+    .filter(d => d.min ? d.val < 30 : d.val > 70)
+    .sort((a, b) => Math.abs(b.val - 50) - Math.abs(a.val - 50))[0];
+
+  if (extreme) extreme.action();
+
+  return {
+    user: '¿Cómo vas a responderme a partir de ahora?',
+    assistant: JSON.stringify({ reply: exampleReply, expression: exampleExpression }),
+  };
+}
+
+// ── Parser ─────────────────────────────────────────────────────
+
 function parseResponse(raw) {
   if (!raw) return { reply: '', expression: 'idle' };
 
-  // Limpiar posibles bloques markdown ```json ... ```
   const cleaned = raw.replace(/```json\s*/gi, '').replace(/```/g, '').trim();
 
   try {
@@ -65,7 +211,6 @@ function parseResponse(raw) {
     const expression = EXPRESSIONS.includes(parsed.expression) ? parsed.expression : 'idle';
     return { reply, expression };
   } catch {
-    // Si el LLM no respetó el JSON, devolver el texto crudo sin expresión
     return { reply: cleaned, expression: 'idle' };
   }
 }
@@ -74,19 +219,19 @@ app.use(express.json());
 
 // ── Helpers por proveedor ──────────────────────────────────────
 
-async function callAnthropic(client, model, history) {
+async function callAnthropic(client, model, history, systemPrompt) {
   const response = await client.messages.create({
     model: model || 'claude-3-5-haiku-20241022',
     max_tokens: 600,
-    system: SYSTEM_PROMPT,
+    system: systemPrompt,
     messages: history,
   });
   return parseResponse(response.content[0]?.text || '');
 }
 
-async function callOpenAI(token, model, history) {
+async function callOpenAI(token, model, history, systemPrompt) {
   const messages = [
-    { role: 'system', content: SYSTEM_PROMPT },
+    { role: 'system', content: systemPrompt },
     ...history,
   ];
   const { data } = await axios.post(
@@ -97,7 +242,7 @@ async function callOpenAI(token, model, history) {
   return parseResponse(data.choices?.[0]?.message?.content || '');
 }
 
-async function callGoogle(token, model, history) {
+async function callGoogle(token, model, history, systemPrompt) {
   const contents = history.map(m => ({
     role: m.role === 'assistant' ? 'model' : 'user',
     parts: [{ text: m.content }],
@@ -107,7 +252,7 @@ async function callGoogle(token, model, history) {
   const { data } = await axios.post(
     url,
     {
-      system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+      system_instruction: { parts: [{ text: systemPrompt }] },
       contents,
       generationConfig: { maxOutputTokens: 600 },
     },
@@ -119,7 +264,7 @@ async function callGoogle(token, model, history) {
 // ── Ruta principal ─────────────────────────────────────────────
 
 app.post('/chat', async (req, res) => {
-  const { text, sessionId, facts = [], llmConfig } = req.body;
+  const { text, sessionId, facts = [], llmConfig, toneProfile } = req.body;
 
   if (!text || !sessionId) {
     return res.status(400).json({ error: 'text y sessionId son requeridos' });
@@ -131,7 +276,6 @@ app.post('/chat', async (req, res) => {
 
   const history = sessions.get(sessionId);
 
-  // Agregar contexto de memoria si hay hechos
   let userContent = text;
   if (facts.length > 0) {
     const factsContext = facts.map(f => f.value).join('. ');
@@ -140,10 +284,21 @@ app.post('/chat', async (req, res) => {
 
   history.push({ role: 'user', content: userContent });
 
-  // Mantener ventana de contexto
   if (history.length > MAX_TURNS * 2) {
     history.splice(0, 2);
   }
+
+  const systemPrompt = buildSystemPrompt(toneProfile);
+
+  // Inyectar par de primado en el primer turno si hay valores extremos
+  const priming = buildPrimingExchange(toneProfile);
+  const historyToSend = (priming && history.length === 1)
+    ? [
+        { role: 'user',      content: priming.user },
+        { role: 'assistant', content: priming.assistant },
+        ...history,
+      ]
+    : history;
 
   try {
     let result = { reply: '', expression: 'idle' };
@@ -152,14 +307,14 @@ app.post('/chat', async (req, res) => {
     const model    = llmConfig?.model;
 
     if (provider === 'openai' && token) {
-      result = await callOpenAI(token, model, history);
+      result = await callOpenAI(token, model, historyToSend, systemPrompt);
     } else if (provider === 'google' && token) {
-      result = await callGoogle(token, model, history);
+      result = await callGoogle(token, model, historyToSend, systemPrompt);
     } else if (provider === 'anthropic' && token) {
       const customClient = new Anthropic({ apiKey: token });
-      result = await callAnthropic(customClient, model, history);
+      result = await callAnthropic(customClient, model, historyToSend, systemPrompt);
     } else if (process.env.ANTHROPIC_API_KEY && process.env.ANTHROPIC_API_KEY.trim()) {
-      result = await callAnthropic(defaultClient, 'claude-3-5-haiku-20241022', history);
+      result = await callAnthropic(defaultClient, 'claude-3-5-haiku-20241022', historyToSend, systemPrompt);
     } else {
       history.pop();
       return res.status(200).json({
@@ -175,7 +330,11 @@ app.post('/chat', async (req, res) => {
 
   } catch (err) {
     console.error('[conversation] Error API:', err.message);
-    res.status(500).json({ error: 'Error al contactar la IA', reply: 'Tuve un problema al pensar. ¿Lo intentamos de nuevo?' });
+    res.status(200).json({
+      reply: 'Tuve un problema al pensar. ¿Lo intentamos de nuevo?',
+      expression: 'confundido',
+      newFacts: [],
+    });
   }
 });
 
