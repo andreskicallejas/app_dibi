@@ -1,0 +1,15 @@
+{
+	"servers": {
+		"Stestsprite": {
+			"type": "stdio",
+			"command": "npx",
+			"args": [
+				"@testsprite/testsprite-mcp@latest"
+			],
+      "env": {
+        "API_KEY": "sk-user-yp_KZSYbeWj_QiZn9jZ1sefBHK5kZ2Dyf3K5fsIEXtH2kvgMUNkhU4xioRDhMESyQ820S9uC0yz45erNakDLb58Yr5otHK78sAlk4l8okl2K1-lZoVwV5-Vpv4CzfAUrvL0"
+      }
+		}
+	},
+	"inputs": []
+}

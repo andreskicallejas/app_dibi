@@ -41,7 +41,7 @@ html, body {
 /* ===== CONTROLS ===== */
 #controls {
   position: fixed;
-  bottom: 2rem;
+  bottom: max(2rem, env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -49,6 +49,7 @@ html, body {
   justify-content: center;
   gap: 1rem;
   z-index: 50;
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 #btn-listen {
@@ -106,11 +107,11 @@ html, body {
 
 /* ===== CLOCK (modo espera) ===== */
 #bidi-clock {
-  position: absolute;
-  bottom: 1.5rem;
-  right: 1.5rem;
+  position: fixed;
+  bottom: max(1.5rem, env(safe-area-inset-bottom));
+  right: max(1.5rem, env(safe-area-inset-right));
   font-size: 0.85rem;
-  color: rgba(255,255,255,0.25);
+  color: rgba(255,255,255,0.45);
   letter-spacing: 0.05em;
   font-variant-numeric: tabular-nums;
 }
@@ -132,10 +133,11 @@ html, body {
   #controls {
     position: fixed;
     bottom: 50%;
-    right: 2rem;
+    right: max(2rem, env(safe-area-inset-right));
     left: auto;
     transform: translateY(50%);
     flex-direction: column;
+    padding-bottom: 0;
   }
 }
 

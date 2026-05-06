@@ -6,8 +6,9 @@
  */
 
 const DB_NAME    = 'bidi_db';
-const DB_VERSION = 1;
+const DB_VERSION = 3;        // bumped: store renombrado a skill_configs
 const STORE      = 'profiles';
+const SKILL_STORE = 'skill_configs';
 const CRYPTO_KEY = 'bidi_crypto_key';
 
 const DEFAULT_TONE = {
@@ -71,6 +72,9 @@ function openDB() {
       if (!db.objectStoreNames.contains(STORE)) {
         const store = db.createObjectStore(STORE, { keyPath: 'id', autoIncrement: true });
         store.createIndex('name', 'name', { unique: false });
+      }
+      if (!db.objectStoreNames.contains(SKILL_STORE)) {
+        db.createObjectStore(SKILL_STORE, { keyPath: 'skillId' });
       }
     };
 
@@ -212,5 +216,74 @@ export const BidiDB = {
     if (!profile.toneProfile) profile.toneProfile = { ...DEFAULT_TONE };
     if (!profile.skinProfile) profile.skinProfile = { ...DEFAULT_SKIN };
     return profile;
+  },
+};
+
+// ── Configuraciones de habilidades ─────────────────────────────
+// Store: skill_configs  |  keyPath: skillId
+// Registro: { skillId, config, sensitiveKeys, savedAt }
+// Los campos listados en sensitiveKeys se almacenan cifrados (AES-GCM).
+
+export const BidiSkillConfigs = {
+  async getAll() {
+    const db    = await openDB();
+    const store = db.transaction(SKILL_STORE, 'readonly').objectStore(SKILL_STORE);
+    const rows  = await new Promise((resolve, reject) => {
+      const req = store.getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror   = () => reject(req.error);
+    });
+    return Promise.all(rows.map(r => this._decryptRecord(r)));
+  },
+
+  async get(skillId) {
+    const db    = await openDB();
+    const store = db.transaction(SKILL_STORE, 'readonly').objectStore(SKILL_STORE);
+    const row   = await new Promise((resolve, reject) => {
+      const req = store.get(skillId);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror   = () => reject(req.error);
+    });
+    return this._decryptRecord(row);
+  },
+
+  /** Guarda la configuración cifrando los campos sensibles */
+  async save(skillId, config, sensitiveKeys = []) {
+    const encryptedConfig = { ...config };
+    for (const key of sensitiveKeys) {
+      if (encryptedConfig[key]) {
+        encryptedConfig[key] = await encrypt(String(encryptedConfig[key]));
+      }
+    }
+    const db    = await openDB();
+    const store = db.transaction(SKILL_STORE, 'readwrite').objectStore(SKILL_STORE);
+    return new Promise((resolve, reject) => {
+      const req = store.put({ skillId, config: encryptedConfig, sensitiveKeys, savedAt: Date.now() });
+      req.onsuccess = () => resolve();
+      req.onerror   = () => reject(req.error);
+    });
+  },
+
+  async remove(skillId) {
+    const db    = await openDB();
+    const store = db.transaction(SKILL_STORE, 'readwrite').objectStore(SKILL_STORE);
+    return new Promise((resolve, reject) => {
+      const req = store.delete(skillId);
+      req.onsuccess = () => resolve();
+      req.onerror   = () => reject(req.error);
+    });
+  },
+
+  /** Desencripta los campos sensibles de un registro */
+  async _decryptRecord(row) {
+    if (!row) return null;
+    const { skillId, config, sensitiveKeys = [], savedAt } = row;
+    const decryptedConfig = { ...config };
+    for (const key of sensitiveKeys) {
+      if (decryptedConfig[key] && typeof decryptedConfig[key] === 'object') {
+        decryptedConfig[key] = await decrypt(decryptedConfig[key]) ?? '';
+      }
+    }
+    return { skillId, config: decryptedConfig, sensitiveKeys, savedAt };
   },
 };

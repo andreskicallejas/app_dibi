@@ -10,6 +10,7 @@ const axios     = require('axios');
 
 const app  = express();
 const PORT = process.env.PORT || 3001;
+const SKILLS_URL = process.env.SKILLS_URL || 'http://skills:3004';
 
 const defaultClient = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
@@ -151,6 +152,85 @@ IMPORTANTE: Estos rasgos anulan cualquier comportamiento por defecto. Aplícalos
 }
 
 /**
+ * Construye el bloque de habilidades disponibles para inyectar en el system prompt.
+ * @param {Array<{id,displayName,description,paramList}>} skills - habilidades habilitadas
+ */
+function buildSkillsBlock(skills) {
+  if (!skills || skills.length === 0) return '';
+
+  const list = skills.map(sk =>
+    `- ${sk.displayName} (id: "${sk.id}"): ${sk.description} Parámetros: ${sk.paramList}.`
+  ).join('\n');
+
+  return `
+
+HABILIDADES DISPONIBLES — ÚSALAS PROACTIVAMENTE:
+${list}
+
+REGLAS DE USO (OBLIGATORIAS):
+1. Si el usuario pide algo que claramente corresponde a una habilidad, EJECÚTALA SIN pedir permiso.
+2. Si la intención es clara pero faltan parámetros obligatorios, pregúntalos primero.
+3. Para ejecutar una habilidad incluye el campo "exec" en tu JSON:
+   {"reply": "En seguida lo hago…", "expression": "feliz", "exec": {"fn": "id_habilidad", "params": {"clave": "valor"}}}
+4. El campo "reply" en ese primer turno debe ser una frase corta anunciando la acción.
+5. NO incluyas "exec" si no hay habilidad que ejecutar.`;
+}
+
+/**
+ * Llama al servicio de habilidades para ejecutar una acción.
+ */
+async function executeSkill(skillId, params) {
+  try {
+    const { data } = await axios.post(
+      `${SKILLS_URL}/skills/${skillId}/execute`,
+      params,
+      { timeout: 8000 }
+    );
+    return data;
+  } catch (err) {
+    console.error(`[conversation] Error ejecutando habilidad ${skillId}:`, err.message);
+    return { success: false, message: 'No pude completar esa acción en este momento.' };
+  }
+}
+
+/**
+ * Segundo turno LLM: genera la confirmación natural + expresión apropiada
+ * después de ejecutar una habilidad.
+ */
+async function buildConfirmationPrompt(skillId, skillName, skillResult) {
+  const status  = skillResult.success ? 'EXITOSA' : 'FALLIDA';
+  const emoji   = skillResult.success ? '✅' : '❌';
+  const gesture = skillResult.success ? 'feliz o muyFeliz' : 'triste o confundido';
+  return `[SISTEMA — resultado de habilidad]
+La habilidad "${skillName}" (id: ${skillId}) finalizó con estado: ${status}.
+Resultado: ${emoji} ${skillResult.message}
+
+Genera AHORA la respuesta final para el usuario:
+- Confirma el resultado de forma natural y muy breve (1-2 frases)
+- Usa una expresión ${gesture} según el resultado
+- Responde con el formato JSON obligatorio: {"reply": "...", "expression": "..."}
+- No incluyas campo "exec"`;
+}
+
+async function callLLMSecondPass(provider, token, model, history, systemPrompt, confirmMsg) {
+  const h = [...history, { role: 'user', content: confirmMsg }];
+  try {
+    if (provider === 'openai' && token)       return await callOpenAI(token, model, h, systemPrompt);
+    if (provider === 'google' && token)       return await callGoogle(token, model, h, systemPrompt);
+    if (provider === 'anthropic' && token) {
+      const c = new Anthropic({ apiKey: token });
+      return await callAnthropic(c, model, h, systemPrompt);
+    }
+    if (process.env.ANTHROPIC_API_KEY?.trim()) {
+      return await callAnthropic(defaultClient, 'claude-3-5-haiku-20241022', h, systemPrompt);
+    }
+  } catch (err) {
+    console.warn('[conversation] Error en 2º turno:', err.message);
+  }
+  return null; // caller usa fallback
+}
+
+/**
  * Par user/assistant de primado para fijar el comportamiento en el primer mensaje.
  */
 function buildPrimingExchange(toneProfile) {
@@ -207,11 +287,12 @@ function parseResponse(raw) {
 
   try {
     const parsed = JSON.parse(cleaned);
-    const reply = (parsed.reply || '').trim();
+    const reply      = (parsed.reply || '').trim();
     const expression = EXPRESSIONS.includes(parsed.expression) ? parsed.expression : 'idle';
-    return { reply, expression };
+    const exec       = (parsed.exec?.fn) ? parsed.exec : null;
+    return { reply, expression, exec };
   } catch {
-    return { reply: cleaned, expression: 'idle' };
+    return { reply: cleaned, expression: 'idle', exec: null };
   }
 }
 
@@ -264,7 +345,7 @@ async function callGoogle(token, model, history, systemPrompt) {
 // ── Ruta principal ─────────────────────────────────────────────
 
 app.post('/chat', async (req, res) => {
-  const { text, sessionId, facts = [], llmConfig, toneProfile } = req.body;
+  const { text, sessionId, facts = [], llmConfig, toneProfile, enabledSkills = [], skillConfigs = {} } = req.body;
 
   if (!text || !sessionId) {
     return res.status(400).json({ error: 'text y sessionId son requeridos' });
@@ -288,7 +369,16 @@ app.post('/chat', async (req, res) => {
     history.splice(0, 2);
   }
 
-  const systemPrompt = buildSystemPrompt(toneProfile);
+  // Obtener descriptores de habilidades habilitadas
+  let skillDescriptors = [];
+  if (enabledSkills.length > 0) {
+    try {
+      const { data } = await axios.get(`${SKILLS_URL}/skills`, { timeout: 3000 });
+      skillDescriptors = (data.functions || []).filter(f => enabledSkills.includes(f.id));
+    } catch { /* habilidades no críticas */ }
+  }
+
+  const systemPrompt = buildSystemPrompt(toneProfile) + buildSkillsBlock(skillDescriptors);
 
   // Inyectar par de primado en el primer turno si hay valores extremos
   const priming = buildPrimingExchange(toneProfile);
@@ -322,6 +412,34 @@ app.post('/chat', async (req, res) => {
         expression: 'confundido',
         newFacts: [],
       });
+    }
+
+    // ── Ejecutar habilidad + segundo turno de confirmación ─────────
+    if (result.exec?.fn) {
+      const skillId     = result.exec.fn;
+      const skillConfig = skillConfigs[skillId] || {};
+      const skillResult = await executeSkill(skillId, { ...result.exec.params, ...skillConfig });
+      console.log(`[conversation] exec:${skillId} success=${skillResult.success} — ${skillResult.message}`);
+
+      // Nombre amigable de la habilidad (del descriptor si está disponible)
+      const skillDescriptor = skillDescriptors.find(f => f.id === skillId);
+      const skillName       = skillDescriptor?.displayName || skillId;
+
+      // Segundo turno: LLM confirma el resultado con expresión apropiada
+      const confirmMsg   = await buildConfirmationPrompt(skillId, skillName, skillResult);
+      const histAfterSk  = [
+        ...historyToSend,
+        { role: 'assistant', content: JSON.stringify({ reply: result.reply, expression: result.expression, exec: result.exec }) },
+      ];
+      const confirmation = await callLLMSecondPass(
+        llmConfig?.provider, llmConfig?.token, llmConfig?.model,
+        histAfterSk, systemPrompt, confirmMsg
+      );
+
+      result = {
+        reply:      confirmation?.reply      ?? (skillResult.success ? '¡Hecho!' : skillResult.message),
+        expression: confirmation?.expression ?? (skillResult.success ? 'feliz'   : 'triste'),
+      };
     }
 
     history.push({ role: 'assistant', content: result.reply });

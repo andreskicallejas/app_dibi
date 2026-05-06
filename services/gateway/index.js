@@ -17,6 +17,7 @@ const server = http.createServer(app);
 const CONVERSATION_URL = process.env.CONVERSATION_URL || 'http://localhost:3001';
 const MEMORY_URL       = process.env.MEMORY_URL       || 'http://localhost:3002';
 const BEHAVIOR_URL     = process.env.BEHAVIOR_URL     || 'http://localhost:3003';
+const SKILLS_URL       = process.env.SKILLS_URL       || 'http://localhost:3004';
 const PORT             = process.env.PORT              || 3000;
 const FRONTEND_ORIGIN  = process.env.FRONTEND_ORIGIN  || 'http://localhost:5500';
 
@@ -33,7 +34,7 @@ const io = new Server(server, {
 io.on('connection', (socket) => {
   console.log(`[gateway] Cliente conectado: ${socket.id}`);
 
-  socket.on('user:message', async ({ text, sessionId, llmConfig, toneProfile }) => {
+  socket.on('user:message', async ({ text, sessionId, llmConfig, toneProfile, enabledSkills, skillConfigs }) => {
     if (!text || typeof text !== 'string') return;
 
     try {
@@ -53,8 +54,10 @@ io.on('connection', (socket) => {
         text,
         sessionId,
         facts,
-        llmConfig: llmConfig || null,
-        toneProfile: toneProfile || null,
+        llmConfig:     llmConfig     || null,
+        toneProfile:   toneProfile   || null,
+        enabledSkills: enabledSkills || [],
+        skillConfigs:  skillConfigs  || {},
       });
 
       const reply = data.reply || '';
@@ -88,6 +91,26 @@ io.on('connection', (socket) => {
 app.get('/health', (_, res) => res.json({ status: 'ok', service: 'gateway' }));
 
 app.get('/favicon.ico', (_, res) => res.status(204).end());
+
+/** Proxy: lista todas las habilidades disponibles (para la UI del frontend) */
+app.get('/habilidades', async (req, res) => {
+  try {
+    const { data } = await axios.get(`${SKILLS_URL}/skills`);
+    res.json(data);
+  } catch {
+    res.json({ functions: [] });
+  }
+});
+
+/** Proxy: valida la configuración de una habilidad */
+app.post('/habilidades/:id/validate', async (req, res) => {
+  try {
+    const { data } = await axios.post(`${SKILLS_URL}/skills/${req.params.id}/validate`, req.body);
+    res.json(data);
+  } catch (err) {
+    res.json({ ok: false, message: `No se pudo contactar el servicio de habilidades: ${err.message}` });
+  }
+});
 
 server.listen(PORT, () => {
   console.log(`[gateway] Escuchando en puerto ${PORT}`);

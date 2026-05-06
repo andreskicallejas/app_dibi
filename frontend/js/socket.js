@@ -51,12 +51,12 @@ export class BidiSocket extends EventTarget {
     });
   }
 
-  /** Envía el mensaje del usuario al gateway, incluyendo config del LLM y perfil de tono */
-  sendMessage(text, sessionId, llmConfig = null, toneProfile = null) {
+  /** Envía el mensaje del usuario al gateway, incluyendo config del LLM, perfil de tono, habilidades habilitadas y sus configs */
+  sendMessage(text, sessionId, llmConfig = null, toneProfile = null, enabledSkills = [], skillConfigs = {}, language = 'es') {
     if (!this.socket || !this.connected) {
       console.warn('Socket no conectado.');
       return;
     }
-    this.socket.emit('user:message', { text, sessionId, llmConfig, toneProfile });
+    this.socket.emit('user:message', { text, sessionId, llmConfig, toneProfile, enabledSkills, skillConfigs, language });
   }
 }

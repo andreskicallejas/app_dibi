@@ -3,10 +3,11 @@
  * Entry point de BIDI. Solo interacción por voz.
  */
 
-import { Expresion } from './Expresion.js';
-import { VoiceIO } from './voice.js';
-import { BidiSocket } from './socket.js';
-import { LLMSettings } from './settings.js';
+import { Expresion }        from './Expresion.js';
+import { VoiceIO }          from './voice.js';
+import { BidiSocket }       from './socket.js';
+import { LLMSettings }      from './settings.js';
+import { SkillsManager }  from './skills-manager.js';
 
 // ── Elementos DOM ──────────────────────────────────────────────
 const btnListen = document.getElementById('btn-listen');
@@ -29,6 +30,13 @@ try {
 const voice    = new VoiceIO();
 const socket   = new BidiSocket('http://localhost:3000');
 const settings = new LLMSettings();
+const skillManager = new SkillsManager();
+
+// Exponer globalmente para que settings.js pueda acceder
+window.__bidiSkillManager = skillManager;
+
+// Cargar catálogo de habilidades en segundo plano
+skillManager.fetchCatalog('http://localhost:3000');
 
 const sessionId = crypto.randomUUID();
 
@@ -67,12 +75,13 @@ voice.addEventListener('audioready', async (e) => {
   face.setState('thinking');
 
   try {
-    const text = await transcribeWithWhisper(e.detail.blob, config.token);
+    const lang = settings.getLanguage();
+    const text = await transcribeWithWhisper(e.detail.blob, config.token, lang);
     if (!text) { face.setState('idle'); setCaption(''); return; }
 
     setCaption(text);
     if (socket.connected) {
-      socket.sendMessage(text, sessionId, config, settings.getToneProfile());
+      socket.sendMessage(text, sessionId, config, settings.getToneProfile(), skillManager.getEnabledIds(), skillManager.getAllConfigs(), lang);
     } else {
       delay(800).then(() => respondWith('No estoy conectado al servidor ahora mismo.'));
     }
@@ -122,11 +131,11 @@ btnListen.addEventListener('click', () => {
 });
 
 // ── Helpers ────────────────────────────────────────────────────
-async function transcribeWithWhisper(blob, token) {
+async function transcribeWithWhisper(blob, token, lang = 'es') {
   const form = new FormData();
   form.append('file', blob, 'audio.webm');
   form.append('model', 'whisper-1');
-  form.append('language', 'es');
+  form.append('language', lang);
 
   const res = await fetch('https://api.openai.com/v1/audio/transcriptions', {
     method: 'POST',

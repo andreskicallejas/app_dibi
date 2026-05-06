@@ -4,6 +4,7 @@ networks:
 
 volumes:
   memory-data:
+  skills-data:
 
 services:
 
@@ -16,11 +17,13 @@ services:
       CONVERSATION_URL: http://conversation:3001
       MEMORY_URL: http://memory:3002
       BEHAVIOR_URL: http://behavior:3003
+      SKILLS_URL: http://skills:3004
       FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:5500}
     depends_on:
       - conversation
       - memory
       - behavior
+      - skills
     networks:
       - bidi-net
     restart: unless-stopped
@@ -30,6 +33,7 @@ services:
     environment:
       PORT: 3001
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      SKILLS_URL: http://skills:3004
     networks:
       - bidi-net
     restart: unless-stopped
@@ -49,6 +53,17 @@ services:
     build: ./services/behavior
     environment:
       PORT: 3003
+    networks:
+      - bidi-net
+    restart: unless-stopped
+
+  skills:
+    build: ./services/skills
+    environment:
+      PORT: 3004
+      DATA_DIR: /data
+    volumes:
+      - skills-data:/data
     networks:
       - bidi-net
     restart: unless-stopped

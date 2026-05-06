@@ -8,6 +8,22 @@ import { BidiDB } from './db.js';
 const STORAGE_KEY      = 'bidi_llm_config';
 const TONE_STORAGE_KEY = 'bidi_tone_profile';
 const SKIN_STORAGE_KEY = 'bidi_skin_profile';
+const LANG_STORAGE_KEY = 'bidi_language';
+
+const LANGUAGES = [
+  { code: 'es', label: 'Español',    flag: '🇪🇸' },
+  { code: 'en', label: 'English',    flag: '🇺🇸' },
+  { code: 'fr', label: 'Français',   flag: '🇫🇷' },
+  { code: 'de', label: 'Deutsch',    flag: '🇩🇪' },
+  { code: 'pt', label: 'Português',  flag: '🇧🇷' },
+  { code: 'it', label: 'Italiano',   flag: '🇮🇹' },
+  { code: 'ja', label: '日本語',      flag: '🇯🇵' },
+  { code: 'zh', label: '中文',        flag: '🇨🇳' },
+  { code: 'ko', label: '한국어',      flag: '🇰🇷' },
+  { code: 'ru', label: 'Русский',    flag: '🇷🇺' },
+  { code: 'ar', label: 'العربية',    flag: '🇸🇦' },
+  { code: 'hi', label: 'हिन्दी',      flag: '🇮🇳' },
+];
 const ACTIVE_USER_KEY  = 'bidi_active_user_id';
 
 const TONE_DIMS = [
@@ -79,6 +95,7 @@ export class LLMSettings {
     this._config       = this._load();
     this._toneProfile  = this._loadTone();
     this._skinProfile  = this._loadSkin();
+    this._language     = this._loadLang();
     this._tempSkin     = null;
     this._listeners    = [];
     this._activeUserId = parseInt(localStorage.getItem(ACTIVE_USER_KEY) || '0') || null;
@@ -156,6 +173,11 @@ export class LLMSettings {
     return { ...this._skinProfile };
   }
 
+  /** Devuelve el código de idioma activo (ej: 'es', 'en') */
+  getLanguage() {
+    return this._language;
+  }
+
   /** Suscribirse a cambios de configuración */
   onChange(fn) {
     this._listeners.push(fn);
@@ -184,6 +206,15 @@ export class LLMSettings {
       if (raw) return JSON.parse(raw);
     } catch { /* noop */ }
     return { ojo: 'kawaii', ceja: 'arco', boca: 'curva' };
+  }
+
+  _loadLang() {
+    return localStorage.getItem(LANG_STORAGE_KEY) || 'es';
+  }
+
+  _saveLang(code) {
+    this._language = code;
+    localStorage.setItem(LANG_STORAGE_KEY, code);
   }
 
   _applySkinToDOM(skin) {
@@ -290,6 +321,23 @@ export class LLMSettings {
           <line x1="15" y1="9" x2="15.01" y2="9"/>
         </svg>
         Apariencia
+      </div>
+      <div class="menu-item" id="menu-functions">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="16 18 22 12 16 6"/>
+          <polyline points="8 6 2 12 8 18"/>
+        </svg>
+        Habilidades
+        <span class="fn-count-badge" id="menu-fn-badge"></span>
+      </div>
+      <div class="menu-item" id="menu-language">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="2" y1="12" x2="22" y2="12"/>
+          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+        </svg>
+        Idioma
+        <span class="lang-badge" id="menu-lang-badge">${this._language.toUpperCase()}</span>
       </div>`;
     document.body.appendChild(menu);
 
@@ -297,9 +345,9 @@ export class LLMSettings {
     const overlay = document.createElement('div');
     overlay.id = 'settings-overlay';
     overlay.innerHTML = `
-      <div id="settings-modal">
+      <div id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
         <div class="modal-header">
-          <h2>Modelo de lenguaje</h2>
+          <h2 id="settings-modal-title">Modelo de lenguaje</h2>
           <button class="modal-close" id="settings-close" aria-label="Cerrar">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <line x1="18" y1="6" x2="6" y2="18"/>
@@ -347,9 +395,9 @@ export class LLMSettings {
     const toneOverlay = document.createElement('div');
     toneOverlay.id = 'tone-overlay';
     toneOverlay.innerHTML = `
-      <div id="tone-modal">
+      <div id="tone-modal" role="dialog" aria-modal="true" aria-labelledby="tone-modal-title">
         <div class="modal-header">
-          <h2>Perfil de tono</h2>
+          <h2 id="tone-modal-title">Perfil de tono</h2>
           <button class="modal-close" id="tone-close" aria-label="Cerrar">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <line x1="18" y1="6" x2="6" y2="18"/>
@@ -390,9 +438,9 @@ export class LLMSettings {
     const skinOverlay = document.createElement('div');
     skinOverlay.id = 'skin-overlay';
     skinOverlay.innerHTML = `
-      <div id="skin-modal">
+      <div id="skin-modal" role="dialog" aria-modal="true" aria-labelledby="skin-modal-title">
         <div class="modal-header">
-          <h2>Apariencia</h2>
+          <h2 id="skin-modal-title">Apariencia</h2>
           <button class="modal-close" id="skin-close" aria-label="Cerrar">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <line x1="18" y1="6" x2="6" y2="18"/>
@@ -447,9 +495,9 @@ export class LLMSettings {
     const profilesOverlay = document.createElement('div');
     profilesOverlay.id = 'profiles-overlay';
     profilesOverlay.innerHTML = `
-      <div id="profiles-modal">
+      <div id="profiles-modal" role="dialog" aria-modal="true" aria-labelledby="profiles-modal-title">
         <div class="modal-header">
-          <h2>Perfiles de usuario</h2>
+          <h2 id="profiles-modal-title">Perfiles de usuario</h2>
           <button class="modal-close" id="profiles-close" aria-label="Cerrar">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <line x1="18" y1="6" x2="6" y2="18"/>
@@ -466,6 +514,52 @@ export class LLMSettings {
       </div>`;
     document.body.appendChild(profilesOverlay);
     this._profilesOverlay = profilesOverlay;
+
+    // Modal de habilidades
+    const fnOverlay = document.createElement('div');
+    fnOverlay.id = 'sk-overlay';
+    fnOverlay.innerHTML = `
+      <div id="fn-modal" role="dialog" aria-modal="true" aria-labelledby="fn-modal-title">
+        <div class="modal-header">
+          <h2 id="fn-modal-title">Habilidades</h2>
+          <button class="modal-close" id="fn-close" aria-label="Cerrar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="6" x2="6" y2="18"/>
+              <line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+        <p class="tone-desc">Activa o desactiva las habilidades que BIDI puede usar. Las habilitadas se inyectan en la conversación automáticamente.</p>
+        <div id="fn-list"><div class="fn-loading">Cargando habilidades…</div></div>
+      </div>`;
+    document.body.appendChild(fnOverlay);
+    this._fnOverlay = fnOverlay;
+
+    // Modal de idioma
+    const langOverlay = document.createElement('div');
+    langOverlay.id = 'lang-overlay';
+    langOverlay.innerHTML = `
+      <div id="lang-modal" role="dialog" aria-modal="true" aria-labelledby="lang-modal-title">
+        <div class="modal-header">
+          <h2 id="lang-modal-title">Idioma del asistente</h2>
+          <button class="modal-close" id="lang-close" aria-label="Cerrar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="6" x2="6" y2="18"/>
+              <line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+        <p class="tone-desc">Selecciona el idioma en que BIDI te hablará y transcribirá tu voz.</p>
+        <div class="lang-grid" id="lang-grid">
+          ${LANGUAGES.map(l => `
+            <div class="lang-option ${l.code === this._language ? 'active' : ''}" data-code="${l.code}">
+              <span class="lang-flag">${l.flag}</span>
+              <span class="lang-label">${l.label}</span>
+            </div>`).join('')}
+        </div>
+      </div>`;
+    document.body.appendChild(langOverlay);
+    this._langOverlay = langOverlay;
   }
 
   _updateBadge() {
@@ -517,9 +611,11 @@ export class LLMSettings {
     this._profilesOverlay.classList.add('open');
     document.getElementById('profile-name-input').value = '';
     await this._renderProfilesList();
+    this._trapFocus(document.getElementById('profiles-modal'));
   }
 
   _closeProfilesModal() {
+    this._releaseFocusTrap(document.getElementById('profiles-modal'));
     this._profilesOverlay.classList.remove('open');
   }
 
@@ -581,10 +677,11 @@ export class LLMSettings {
     this._selectedProvider = defaultProvider;
     this._populateModal(defaultProvider);
     document.getElementById('validate-status').textContent = '';
-    document.getElementById('token-input').focus();
+    this._trapFocus(document.getElementById('settings-modal'));
   }
 
   _closeModal() {
+    this._releaseFocusTrap(document.getElementById('settings-modal'));
     this._overlay.classList.remove('open');
   }
 
@@ -600,9 +697,11 @@ export class LLMSettings {
       slider.style.setProperty('--pct', v / 100);
       if (valEl) valEl.textContent = v;
     });
+    this._trapFocus(document.getElementById('tone-modal'));
   }
 
   _closeToneModal() {
+    this._releaseFocusTrap(document.getElementById('tone-modal'));
     this._toneOverlay.classList.remove('open');
   }
 
@@ -610,9 +709,11 @@ export class LLMSettings {
     this._tempSkin = { ...this._skinProfile };
     this._skinOverlay.classList.add('open');
     this._updateSkinSelection();
+    this._trapFocus(document.getElementById('skin-modal'));
   }
 
   _closeSkinModal(save) {
+    this._releaseFocusTrap(document.getElementById('skin-modal'));
     if (save) {
       this._saveSkin({ ...this._tempSkin });
     } else {
@@ -795,6 +896,70 @@ export class LLMSettings {
     document.getElementById('skin-save').addEventListener('click', () => this._closeSkinModal(true));
     document.getElementById('skin-cancel').addEventListener('click', () => this._closeSkinModal(false));
 
+    // ── Habilidades ─────────────────────────────────────────────
+    document.getElementById('menu-functions').addEventListener('click', () => {
+      this._closeMenu();
+      this._openFnModal();
+    });
+
+    document.getElementById('fn-close').addEventListener('click', () => this._closeFnModal());
+    this._fnOverlay.addEventListener('click', (e) => {
+      if (e.target === this._fnOverlay) this._closeFnModal();
+    });
+
+    // ── Idioma ───────────────────────────────────────────────────
+    document.getElementById('menu-language').addEventListener('click', () => {
+      this._closeMenu();
+      this._openLangModal();
+    });
+    document.getElementById('lang-close').addEventListener('click', () => this._closeLangModal());
+    this._langOverlay.addEventListener('click', (e) => {
+      if (e.target === this._langOverlay) this._closeLangModal();
+    });
+    document.getElementById('lang-grid').addEventListener('click', (e) => {
+      const opt = e.target.closest('.lang-option');
+      if (!opt) return;
+      const code = opt.dataset.code;
+      this._saveLang(code);
+      document.querySelectorAll('.lang-option').forEach(el => el.classList.remove('active'));
+      opt.classList.add('active');
+      const badge = document.getElementById('menu-lang-badge');
+      if (badge) badge.textContent = code.toUpperCase();
+      setTimeout(() => this._closeLangModal(), 300);
+    });
+
+    // Toggle de habilidad (delegación de eventos)
+    document.getElementById('fn-list').addEventListener('change', (e) => {
+      const toggle = e.target.closest('.sk-toggle');
+      if (!toggle) return;
+      const fnId = toggle.dataset.id;
+      const fm   = window.__bidiSkillManager;
+      if (!fm) return;
+
+      if (toggle.checked) {
+        fm.enable(fnId);
+        // Si la función tiene configSchema con campos requeridos y aún no está configurada → abrir panel
+        const fn = fm.getCatalog().find(f => f.id === fnId);
+        const hasRequired = Object.values(fn?.configSchema || {}).some(s => s.required);
+        if (hasRequired && !fm.hasConfig(fnId)) {
+          this._openFnConfigPanel(fnId);
+        }
+      } else {
+        fm.disable(fnId);
+        this._closeFnConfigPanel(fnId);
+      }
+      this._updateFnBadge();
+    });
+
+    // Botones de engranaje y guardar config (delegación)
+    document.getElementById('fn-list').addEventListener('click', async (e) => {
+      const gear = e.target.closest('.fn-gear-btn');
+      if (gear) { this._toggleFnConfigPanel(gear.dataset.skId); return; }
+
+      const saveBtn = e.target.closest('.sk-config-save');
+      if (saveBtn) { await this._saveFnConfig(saveBtn.dataset.skId); }
+    });
+
     // Guardar
     document.getElementById('settings-save').addEventListener('click', () => this._handleSave());
 
@@ -802,6 +967,298 @@ export class LLMSettings {
     document.getElementById('token-input').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') this._handleSave();
     });
+
+    // ── Accesibilidad: Escape cierra el modal abierto ───────────
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (this._overlay.classList.contains('open'))         { this._closeModal(); return; }
+      if (this._toneOverlay.classList.contains('open'))     { this._closeToneModal(); return; }
+      if (this._skinOverlay.classList.contains('open'))     { this._closeSkinModal(false); return; }
+      if (this._profilesOverlay.classList.contains('open')) { this._closeProfilesModal(); return; }
+      if (this._fnOverlay.classList.contains('open'))       { this._closeFnModal(); return; }
+      if (this._langOverlay.classList.contains('open'))     { this._closeLangModal(); return; }
+    });
+  }
+
+  // ── Focus trap ────────────────────────────────────────────────
+  _trapFocus(modalEl) {
+    const focusable = Array.from(modalEl.querySelectorAll(
+      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    ));
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last  = focusable[focusable.length - 1];
+    const handler = (e) => {
+      if (e.key !== 'Tab') return;
+      if (e.shiftKey) {
+        if (document.activeElement === first) { e.preventDefault(); last.focus(); }
+      } else {
+        if (document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+    };
+    modalEl._focusTrapHandler = handler;
+    modalEl.addEventListener('keydown', handler);
+    first.focus();
+  }
+
+  _releaseFocusTrap(modalEl) {
+    if (modalEl._focusTrapHandler) {
+      modalEl.removeEventListener('keydown', modalEl._focusTrapHandler);
+      delete modalEl._focusTrapHandler;
+    }
+  }
+
+  // ── Idioma ───────────────────────────────────────────────────
+
+  _openLangModal() {
+    this._langOverlay.classList.add('open');
+    this._trapFocus(document.getElementById('lang-modal'));
+  }
+
+  _closeLangModal() {
+    this._releaseFocusTrap(document.getElementById('lang-modal'));
+    this._langOverlay.classList.remove('open');
+  }
+
+  // ── Habilidades ───────────────────────────────────────────────
+
+  _openFnModal() {
+    this._fnOverlay.classList.add('open');
+    this._renderFnList();
+    this._trapFocus(document.getElementById('fn-modal'));
+  }
+
+  _closeFnModal() {
+    this._releaseFocusTrap(document.getElementById('fn-modal'));
+    this._fnOverlay.classList.remove('open');
+  }
+
+  _renderFnList() {
+    const container = document.getElementById('fn-list');
+    if (!container) return;
+
+    const fm = window.__bidiSkillManager;
+    if (!fm) {
+      container.innerHTML = '<div class="fn-loading">Módulo de habilidades no disponible.</div>';
+      return;
+    }
+
+    const fns = fm.getCatalog();
+    if (fns.length === 0) {
+      container.innerHTML = '<div class="fn-loading">No hay habilidades disponibles o el servidor no está listo.</div>';
+      fm.fetchCatalog('http://localhost:3000').then(loaded => {
+        if (loaded.length > 0) this._renderFnList();
+      });
+      return;
+    }
+
+    container.innerHTML = fns.map(fn => {
+      const checked     = fm.isEnabled(fn.id) ? 'checked' : '';
+      const hasSchema   = Object.keys(fn.configSchema || {}).length > 0;
+      const isConfigured = fm.hasConfig(fn.id);
+      const savedConfig = fm.getConfig(fn.id) || {};
+
+      return `
+      <div class="sk-card" data-sk-id="${fn.id}">
+        <div class="sk-card-row">
+          <div class="sk-card-info">
+            <div class="sk-card-header">
+              <span class="fn-icon">${fn.icon}</span>
+              <span class="fn-name">${fn.displayName}</span>
+              ${isConfigured ? '<span class="sk-configured-badge">✓ Configurado</span>' : ''}
+              ${fn.paramList !== 'ninguno' ? `
+              <span class="sk-info-btn" tabindex="0" role="button" aria-label="Ver parámetros de ${fn.displayName}">ℹ
+                <span class="sk-info-tooltip"><strong>Parámetros:</strong><br>${fn.paramList.replace(/,\s*/g, '<br>')}</span>
+              </span>` : ''}
+            </div>
+            <p class="fn-desc">${fn.description}</p>
+          </div>
+          <div class="sk-card-actions">
+            ${hasSchema ? `<button class="fn-gear-btn" data-sk-id="${fn.id}" title="Configurar habilidad">⚙️</button>` : ''}
+            <label class="fn-switch" title="${fm.isEnabled(fn.id) ? 'Deshabilitar' : 'Habilitar'}" aria-label="${fn.displayName}: ${fm.isEnabled(fn.id) ? 'habilitada' : 'deshabilitada'}">
+              <input type="checkbox" class="sk-toggle" data-id="${fn.id}" ${checked} aria-label="Activar ${fn.displayName}" />
+              <span class="fn-slider"></span>
+            </label>
+          </div>
+        </div>
+        ${hasSchema ? `
+        <div class="sk-config-panel" id="sk-cfg-${fn.id}">
+          <div class="sk-config-fields">${this._renderConfigFields(fn, savedConfig)}</div>
+          <div class="sk-config-actions">
+            <p class="sk-config-status"></p>
+            <button class="sk-config-save" data-sk-id="${fn.id}">💾 Guardar configuración</button>
+          </div>
+        </div>` : ''}
+      </div>`;
+    }).join('');
+
+    this._updateFnBadge();
+  }
+
+  /** Genera los campos de un configSchema como HTML */
+  _renderConfigFields(fn, savedConfig = {}) {
+    const schema = fn.configSchema || {};
+    const entries = Object.entries(schema);
+    if (entries.length === 0) return '<p class="fn-no-config">Esta habilidad no requiere configuración adicional.</p>';
+
+    return entries.map(([key, field]) => {
+      const val = savedConfig[key] ?? field.default ?? '';
+      const inputId = `fn-cfg-${fn.id}-${key}`;
+
+      if (field.type === 'boolean') {
+        return `
+        <div class="sk-config-field sk-config-bool-field">
+          <label class="sk-config-bool-label">
+            <input type="checkbox" id="${inputId}" data-key="${key}" ${val ? 'checked' : ''} />
+            <span>${field.label}</span>
+          </label>
+        </div>`;
+      }
+
+      if (field.type === 'select') {
+        const opts = (field.options || []).map(o =>
+          `<option value="${o.value}" ${o.value === val ? 'selected' : ''}>${o.label}</option>`
+        ).join('');
+        return `
+        <div class="sk-config-field">
+          <label class="sk-config-label" for="${inputId}">${field.label}${field.required ? ' <span class="sk-required">*</span>' : ''}</label>
+          <select id="${inputId}" data-key="${key}" class="sk-config-input">${opts}</select>
+        </div>`;
+      }
+
+      const inputType = field.type === 'password' ? 'password' : field.type === 'number' ? 'number' : 'text';
+      const displayVal = field.type === 'password' ? '' : (val || '');
+      const placeholder = field.type === 'password' && val
+        ? '••••••• (guardado)'
+        : (field.placeholder || field.default || '');
+
+      return `
+      <div class="sk-config-field">
+        <label class="sk-config-label" for="${inputId}">${field.label}${field.required ? ' <span class="sk-required">*</span>' : ''}</label>
+        <input type="${inputType}" id="${inputId}" data-key="${key}"
+               class="sk-config-input" value="${displayVal}"
+               placeholder="${placeholder}" />
+      </div>`;
+    }).join('');
+  }
+
+  _openFnConfigPanel(fnId) {
+    const panel = document.getElementById(`sk-cfg-${fnId}`);
+    if (panel) panel.classList.add('open');
+  }
+
+  _closeFnConfigPanel(fnId) {
+    const panel = document.getElementById(`sk-cfg-${fnId}`);
+    if (panel) panel.classList.remove('open');
+  }
+
+  _toggleFnConfigPanel(fnId) {
+    const panel = document.getElementById(`sk-cfg-${fnId}`);
+    if (panel) panel.classList.toggle('open');
+  }
+
+  async _saveFnConfig(fnId) {
+    const panel = document.getElementById(`sk-cfg-${fnId}`);
+    if (!panel) return;
+
+    const fm = window.__bidiSkillManager;
+    if (!fm) return;
+
+    const fn     = fm.getCatalog().find(f => f.id === fnId);
+    const schema = fn?.configSchema || {};
+    const config = {};
+
+    panel.querySelectorAll('[data-key]').forEach(el => {
+      const key = el.dataset.key;
+      if (el.type === 'checkbox') config[key] = el.checked;
+      else if (el.type === 'number') config[key] = parseFloat(el.value) || 0;
+      else config[key] = el.value.trim();
+    });
+
+    // Para campos password vacíos: conservar el valor guardado anterior
+    const prevConfig = fm.getConfig(fnId) || {};
+    Object.entries(schema).forEach(([key, field]) => {
+      if (field.type === 'password' && config[key] === '' && prevConfig[key]) {
+        config[key] = prevConfig[key];
+      }
+    });
+
+    // Validar campos requeridos (frontend) — mostrar inline, no alert()
+    const missing = Object.entries(schema)
+      .filter(([k, s]) => s.required && !config[k])
+      .map(([, s]) => s.label);
+
+    // Validar contra el backend
+    const saveBtn    = panel.closest('.sk-card')?.querySelector('.sk-config-save');
+    const statusEl   = panel.querySelector('.sk-config-status') || this._createStatusEl(panel);
+    const origText   = saveBtn?.textContent;
+
+    if (missing.length > 0) {
+      statusEl.textContent = `Campos requeridos: ${missing.join(', ')}`;
+      statusEl.className   = 'sk-config-status sk-config-status--error';
+      return;
+    }
+
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Validando…'; }
+    statusEl.textContent = '';
+    statusEl.className   = 'sk-config-status';
+
+    try {
+      const resp   = await fetch(`/habilidades/${fnId}/validate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(config),
+      });
+      const result = await resp.json();
+
+      if (!result.ok) {
+        statusEl.textContent = result.message || 'Error de validación.';
+        statusEl.classList.add('sk-config-status--error');
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = origText; }
+        return;
+      }
+
+      statusEl.textContent = result.message || '✅ Configuración válida.';
+      statusEl.classList.add('sk-config-status--ok');
+    } catch (err) {
+      statusEl.textContent = `No se pudo validar: ${err.message}`;
+      statusEl.classList.add('sk-config-status--error');
+      if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = origText; }
+      return;
+    }
+
+    await fm.saveConfig(fnId, config);
+    if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = origText; }
+    setTimeout(() => {
+      this._closeFnConfigPanel(fnId);
+      this._renderFnList();
+    }, 800);
+  }
+
+  /** Obtiene o crea el elemento de estado de validación dentro del panel */
+  _createStatusEl(panel) {
+    let el = panel.querySelector('.sk-config-status');
+    if (el) return el;
+    el = document.createElement('p');
+    el.className = 'sk-config-status';
+    const saveBtn = panel.querySelector('.sk-config-save');
+    if (saveBtn) saveBtn.before(el);
+    else panel.appendChild(el);
+    return el;
+  }
+
+  _updateFnBadge() {
+    const badge = document.getElementById('menu-fn-badge');
+    if (!badge) return;
+    const fm = window.__bidiSkillManager;
+    if (!fm) { badge.style.display = 'none'; return; }
+    const count = fm.getEnabledIds().length;
+    if (count > 0) {
+      badge.textContent = count;
+      badge.style.display = '';
+    } else {
+      badge.style.display = 'none';
+    }
   }
 
   async _handleSave() {
